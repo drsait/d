@@ -364,6 +364,14 @@
       "addedAt": "2026-11-26T05:23:04.295Z",
       "originalModified": "2026-11-26T05:22:25.000Z",
       "mime": "text/html"
+    },
+    "adguard-dns.mobileconfig": {
+      "sha": "f0cc325c56cfa1016907f1f3007c0ff8f69e63c8",
+      "uploadedAt": "2026-11-29T11:46:30.388Z",
+      "modifiedAt": "2026-11-29T11:46:30.388Z",
+      "addedAt": "2026-11-29T11:46:30.388Z",
+      "originalModified": "2026-11-29T11:41:33.191Z",
+      "mime": null
     }
   },
   "folders": {
