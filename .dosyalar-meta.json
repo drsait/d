@@ -372,6 +372,14 @@
       "addedAt": "2026-11-29T11:46:30.388Z",
       "originalModified": "2026-11-29T11:41:33.191Z",
       "mime": null
+    },
+    "Winamp_2.95.47.crx": {
+      "sha": "f0db8cda4223e62ba7968734800239afde47fc9f",
+      "uploadedAt": "2026-11-29T17:23:47.879Z",
+      "modifiedAt": "2026-11-29T17:23:47.879Z",
+      "addedAt": "2026-11-29T17:23:47.879Z",
+      "originalModified": "2026-11-29T17:23:14.000Z",
+      "mime": "application/x-chrome-extension"
     }
   },
   "folders": {
