@@ -341,6 +341,14 @@
       "originalModified": "2026-11-29T17:23:14.000Z",
       "mime": "application/x-chrome-extension",
       "movedAt": "2026-11-29T17:24:28.456Z"
+    },
+    "arşiv/analogsaat.internethizi.exe": {
+      "sha": "fb9e346ac6af3d483667425436df6418d84c4a95",
+      "uploadedAt": "2026-12-01T19:50:37.223Z",
+      "modifiedAt": "2026-12-01T19:50:37.223Z",
+      "addedAt": "2026-12-01T19:50:37.223Z",
+      "originalModified": "2026-12-01T19:36:48.000Z",
+      "mime": "application/octet-stream"
     }
   },
   "folders": {
