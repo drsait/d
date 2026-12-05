@@ -349,6 +349,14 @@
       "addedAt": "2026-12-01T19:50:37.223Z",
       "originalModified": "2026-12-01T19:36:48.000Z",
       "mime": "application/octet-stream"
+    },
+    "Chrome_2.4.1.ipk": {
+      "sha": "8c64aae8d2c554d63bf24e1d99872c30fecc0f42",
+      "uploadedAt": "2026-12-05T08:37:07.736Z",
+      "modifiedAt": "2026-12-05T08:37:07.736Z",
+      "addedAt": "2026-12-05T08:37:07.736Z",
+      "originalModified": "2026-12-05T08:36:19.826Z",
+      "mime": null
     }
   },
   "folders": {
