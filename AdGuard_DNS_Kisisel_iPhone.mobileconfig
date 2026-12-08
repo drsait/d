@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>Name</key>
+			<string>AdGuard DNS - Kisisel iPhone</string>
+			<key>PayloadDescription</key>
+			<string>AdGuard DNS kisisele ozel DNS-over-HTTPS profili.</string>
+			<key>PayloadDisplayName</key>
+			<string>AdGuard DNS</string>
+			<key>PayloadIdentifier</key>
+			<string>com.drsait.adguarddns.dnssettings.ios</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>8E7A3549-F2D1-4709-A0D6-8748B0DDC4E6</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://d.adguard-dns.com/dns-query/ios-67ea1f15-iPhone</string>
+			</dict>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>AdGuard DNS kisisel iPhone DNS profili.</string>
+	<key>PayloadDisplayName</key>
+	<string>AdGuard DNS - Kisisel iPhone</string>
+	<key>PayloadIdentifier</key>
+	<string>com.drsait.adguarddns.personal.ios</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>31608429-D56C-4883-98C7-A8E51BF9C86C</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
