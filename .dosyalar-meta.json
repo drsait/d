@@ -373,6 +373,14 @@
       "addedAt": "2026-12-08T21:41:01.967Z",
       "originalModified": "2026-12-08T21:40:43.682Z",
       "mime": null
+    },
+    "KURT_dns.mobileconfig": {
+      "sha": "dd1cbabef4ae1e87878f4ff533d76b6eb839890b",
+      "uploadedAt": "2026-12-08T21:41:17.155Z",
+      "modifiedAt": "2026-12-08T21:41:17.155Z",
+      "addedAt": "2026-12-08T21:41:17.155Z",
+      "originalModified": "2026-12-08T21:41:09.908Z",
+      "mime": null
     }
   },
   "folders": {

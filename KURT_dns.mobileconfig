@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://d.adguard-dns.com/dns-query/win-2c4bc653-Device-1</string>
+			</dict>
+			<key>Name</key>
+			<string>KURT dns</string>
+			<key>PayloadDescription</key>
+			<string>Kişisel AdGuard DNS bağlantısı (DNS-over-HTTPS).</string>
+			<key>PayloadDisplayName</key>
+			<string>KURT dns</string>
+			<key>PayloadIdentifier</key>
+			<string>local.kurt.dns.926AA25D-6B78-4D83-8682-BB7A16657A28</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>926AA25D-6B78-4D83-8682-BB7A16657A28</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Kişisel AdGuard DNS bağlantısı (DNS-over-HTTPS).</string>
+	<key>PayloadDisplayName</key>
+	<string>KURT dns</string>
+	<key>PayloadIdentifier</key>
+	<string>local.kurt.dns.7B4551E7-33FD-4A5D-99D8-FDF8F83A54BE</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>7B4551E7-33FD-4A5D-99D8-FDF8F83A54BE</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
