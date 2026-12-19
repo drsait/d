@@ -1,0 +1,93 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parça • Fotoğraf atölyesi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101317;color:#edf2f6;font:14px system-ui,sans-serif;--a:#a4f3ce;--b:#333a43}header,main{max-width:1550px;margin:auto;padding:18px 3vw}header,.row,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{border-bottom:1px solid var(--b)}strong{font-size:22px;letter-spacing:-1px}svg{color:var(--a)}small,p,footer,label{color:#b3bec9;line-height:1.55;font-size:13px}p{margin:9px 0}.push{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:18px}article,aside{background:#1b2027;border:1px solid var(--b);border-radius:17px;overflow:hidden}article{align-self:start}button,select,input[type=number]{font:inherit;color:inherit;background:#282f38;border:1px solid #414a55;border-radius:9px;padding:10px 12px;min-width:0}button,select{cursor:pointer;font-weight:600}button:hover:enabled{border-color:var(--a)}button:disabled,fieldset:disabled{opacity:.42;cursor:default}fieldset:disabled button{opacity:1}.primary{background:var(--a);color:#102a23;border-color:transparent}.wide{width:100%;margin-top:10px;padding:12px}.bar,footer{padding:13px 15px}.bar button{padding:7px 11px}.bar span{text-align:center;min-width:49px;font-variant-numeric:tabular-nums}
+#stage{height:clamp(385px,calc(100dvh - 240px),950px);overflow:auto;position:relative;background-color:#111519;background-image:radial-gradient(#30353b 1px,transparent 1px);background-size:17px 17px;display:flex}
+#empty{margin:auto;text-align:center;background:#191f25;padding:38px 18px;width:min(85%,405px);border:1px dashed #586672;border-radius:18px}h2{font-size:20px;margin:13px 0 4px}#empty button{margin:12px 0}#photo{margin:auto;position:relative;flex:none;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0/18px 18px;overflow:hidden}canvas{display:block;width:100%;height:100%}#box{position:absolute;border:1px solid white;outline:1px solid #122;box-shadow:0 0 0 99999px #060b13a6;cursor:move;background:linear-gradient(90deg,transparent 33%,#fff6 33%,#fff6 calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,#fff6 66%,#fff6 calc(66% + 1px),transparent calc(66% + 1px))}
+i{position:absolute;width:13px;height:13px;background:var(--a);border:1px solid #16332b;border-radius:3px;transform:translate(-50%,-50%)}i:after{content:'';position:absolute;inset:-6px}
+fieldset{border:none;margin:0;padding:19px;min-width:0}fieldset+fieldset{border-top:1px solid var(--b)}h3{margin:0 0 14px;font-size:16px;display:flex;align-items:center;gap:10px}b{background:#283f3a;color:var(--a);border-radius:7px;padding:4px 8px;font:600 13px monospace}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:13px}input[type=number]{width:100%;display:block;margin-top:3px;padding:8px;font:15px monospace}input{accent-color:var(--a);vertical-align:middle}#info{overflow-wrap:anywhere}#msg{color:var(--a);margin:0;padding:12px 16px;border-top:1px solid var(--b)}#msg.warn,#check{color:#ffd392}#check.good{color:var(--a)}[hidden]{display:none!important}#stage.over{outline:2px dashed var(--a);outline-offset:-6px}#compare{width:100%}#compare button{flex:1}button.active{background:#34594b;color:var(--a)}@media(max-width:850px){main{grid-template-columns:1fr;padding:10px;gap:10px}#stage{height:45dvh;min-height:275px}header{padding:12px}header small{display:none}.bar{gap:5px;padding:9px}.bar button,header button{padding:8px;font-size:12px}#empty{padding:20px 8px}.grid{grid-template-columns:repeat(4,1fr);gap:6px}fieldset{padding:15px}}
+</style>
+<header><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M8 2v22h22M2 8h22v22"/><path d="M13 13h6v6h-6z" fill="currentColor"/></svg><strong>Parça</strong><small>Yerel fotoğraf atölyesi</small><button class="push" id="open">Proje aç</button><button id="new">Fotoğraf aç</button></header>
+<main><article><div class="bar row"><button id="fit">Sığdır</button><button id="minus">−</button><span id="zoom">—</span><button id="plus">+</button><button id="one">1:1</button><button class="push" id="pan">✋ Kaydır</button></div>
+<div id="stage"><div id="empty"><svg width="55" height="48" viewBox="0 0 56 48" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="4" width="48" height="40" rx="7"/><circle cx="18" cy="16" r="4"/><path d="M5 37l13-10 8 6 12-15 14 16"/></svg><h2>Fotoğrafını buraya bırak</h2><p>Bir alan seç, düzenle ve yerine yerleştir.</p><button class="primary" id="start">＋ Fotoğraf seç</button><br><small>PNG · JPG · WebP</small></div>
+<div id="photo" hidden><canvas id="view"></canvas><div id="box"></div></div></div>
+<footer><span id="info">Fotoğraflar cihazında kalır.</span><div class="row" id="compare" hidden><button id="before">Orijinal</button><button id="after">Sonuç</button><button id="diff">Fark</button></div></footer><p id="msg" role="status">İnternet bağlantısı gerekmez.</p></article>
+<aside>
+<fieldset id="select" disabled><h3><b>01</b> Alanı seç</h3><div class="grid"><label>Sol • X<input id="x" type="number" min="0"></label><label>Üst • Y<input id="y" type="number" min="0"></label><label>Genişlik<input id="w" type="number" min="1"></label><label>Yükseklik<input id="h" type="number" min="1"></label></div>
+<label><input id="frame" type="checkbox"> Doğrulama çerçevesi ekle</label><p id="explain">Tam seçimi indirir. Düzenlerken dosya adındaki kodu ve ölçüleri koru.</p>
+<button class="wide primary" id="cut">Parçayı indir ve kilitle ↓</button></fieldset>
+<fieldset id="replace" disabled><h3><b>02</b> Parçayı geri yükle</h3><p id="lock">İndirdiğinde seçim konumu kilitlenir.</p>
+<button class="wide" id="load">↑ Düzenlenmiş parçayı seç</button><p id="check"></p>
+<div id="manual" hidden><label><input type="checkbox" id="approve"> Önizlemeyi kontrol ettim, parça doğru.</label></div>
+<button id="save" class="wide">Projeyi kaydet</button><p>Sayfayı kapatacaksan projeyi kaydet. Orijinal fotoğraf ve seçim birlikte saklanır.</p><button id="unlock">Seçime dön</button></fieldset>
+<fieldset id="result" disabled><h3><b>03</b> Tam fotoğraf</h3><button id="out" class="wide primary">Tam resmi indir • PNG ↓</button><p>Orijinal çözünürlükte, çerçevesiz çıktı.</p></fieldset>
+</aside></main>
+<input hidden type="file" id="src" accept="image/png,image/jpeg,image/webp"><input hidden type="file" id="piece" accept="image/png,image/jpeg,image/webp"><input hidden type="file" id="project" accept=".parca">
+<script>
+'use strict';
+const $=id=>document.getElementById(id),on=(id,f)=>$(id).onclick=f,stage=$('stage'),photo=$('photo'),box=$('box'),view=$('view'),ctx=view.getContext('2d',{willReadFrequently:true}),keys=['x','y','w','h'],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let base,file,W,H,r,z=1,locked=false,id,pad=0,patch,drag,pan=false,fitMode=true,busy=false;
+function msg(s,w=false){$('msg').textContent=s;$('msg').className=w?'warn':''}
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function drawBox(){for(let k of keys)$(k).value=r[k];Object.assign(box.style,{left:r.x/W*100+'%',top:r.y/H*100+'%',width:r.w/W*100+'%',height:r.h/H*100+'%'});$('info').textContent=W+' × '+H+' px　/　Seçim '+r.w+' × '+r.h+' px'}
+for(let key of keys)$(key).onchange=()=>{let v=Math.round($(key).valueAsNumber);if(Number.isFinite(v))r[key]=clamp(v,'xy'.includes(key)?0:1,({x:W-r.w,y:H-r.h,w:W-r.x,h:H-r.y})[key]);drawBox()}
+for(let d of ['nw','n','ne','e','se','s','sw','w']){let i=document.createElement('i');i.dataset.d=d;i.style.cssText='left:'+(d.includes('w')?0:d.includes('e')?100:50)+'%;top:'+(d.includes('n')?0:d.includes('s')?100:50)+'%;cursor:'+d+'-resize';box.append(i)}
+function zoom(s){if(!base)return;let a=stage.getBoundingClientRect(),b=photo.getBoundingClientRect(),cx=(a.left+a.width/2-b.left)/b.width,cy=(a.top+a.height/2-b.top)/b.height;
+fitMode=!s;let fit=Math.min((stage.clientWidth-24)/W,(stage.clientHeight-24)/H,4);z=s?clamp(s,Math.min(fit,.05),32):fit;photo.style.width=W*z+'px';photo.style.height=H*z+'px';view.style.imageRendering=z>2?'pixelated':'auto';$('zoom').textContent=+(z*100).toFixed(1)+'%';stage.scrollLeft=cx*W*z-stage.clientWidth/2;stage.scrollTop=cy*H*z-stage.clientHeight/2}
+on('fit',()=>zoom());on('one',()=>zoom(1));on('minus',()=>zoom(z/1.5));on('plus',()=>zoom(z*1.5));window.onresize=()=>{if(fitMode)zoom()};
+function mode(v){pan=v;$('pan').classList.toggle('active',pan);photo.style.cursor=pan||locked?'grab':'crosshair';box.style.pointerEvents=pan?'none':'auto'}
+on('pan',()=>mode(!pan));
+function point(e){let a=photo.getBoundingClientRect();return [clamp(Math.round((e.clientX-a.left)*W/a.width),0,W),clamp(Math.round((e.clientY-a.top)*H/a.height),0,H)]}
+photo.onpointerdown=e=>{if(drag)return;e.preventDefault();photo.setPointerCapture(e.pointerId);let [x,y]=point(e);drag={pid:e.pointerId,x,y,a:e.clientX,b:e.clientY,l:stage.scrollLeft,t:stage.scrollTop,o:{...r},d:locked||pan||e.button===1?'pan':e.target.dataset.d||(e.target===box?'move':'new')}}
+photo.onpointermove=e=>{if(!drag||drag.pid!==e.pointerId)return;let {o,d,x,y,a,b,l,t}=drag,[u,v]=point(e),dx=u-x,dy=v-y;
+if(d==='pan'){stage.scrollLeft=l+a-e.clientX;stage.scrollTop=t+b-e.clientY;return}
+if(d==='move'){r.x=clamp(o.x+dx,0,W-o.w);r.y=clamp(o.y+dy,0,H-o.h)}
+else if(d==='new'){if(x===u||y===v)return;r={x:Math.min(x,u),y:Math.min(y,v),w:Math.abs(u-x),h:Math.abs(v-y)}}
+else{let R=o.x+o.w,B=o.y+o.h;r.x=d.includes('w')?clamp(o.x+dx,0,R-1):o.x;r.y=d.includes('n')?clamp(o.y+dy,0,B-1):o.y;r.w=(d.includes('e')?clamp(R+dx,o.x+1,W):R)-r.x;r.h=(d.includes('s')?clamp(B+dy,o.y+1,H):B)-r.y}drawBox()}
+photo.onlostpointercapture=()=>drag=null;
+document.onkeydown=e=>{if(!base||locked||drag||e.target.tagName==='INPUT')return;let a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(a){e.preventDefault();r.x=clamp(r.x+a[0],0,W-r.w);r.y=clamp(r.y+a[1],0,H-r.h);drawBox()}}
+$('frame').onchange=()=>$('explain').textContent=$('frame').checked?'Parçaya 12 px kodlu kenar eklenir. Kenarı değiştirme. Geri yüklemede kontrol edilip otomatik çıkarılır.':'Tam seçimi indirir. Düzenlerken dosya adındaki kodu ve ölçüleri koru.';
+function reset(){patch=null;$('compare').hidden=$('manual').hidden=true;$('approve').checked=false;$('result').disabled=true;$('check').textContent='';ctx.clearRect(0,0,W,H);ctx.drawImage(base,0,0)}
+function lock(v){locked=v;mode(false);$('select').disabled=v;$('replace').disabled=!v;box.hidden=v;$('lock').textContent=v?'Kilitli • X '+r.x+' / Y '+r.y+' • Beklenen '+(r.w+2*pad)+' × '+(r.h+2*pad)+' px • '+id:'İndirdiğinde seçim konumu kilitlenir.';reset();msg(v?'Düzenlenmiş parçayı seç veya görselin üzerine bırak.':'Dışarı sürükleyerek yeni seçim çiz. Tutamaçlarla boyutlandır. Ok tuşları 1 px taşır.')}
+on('unlock',()=>lock(false))
+function download(blob,name){if(!blob)throw Error('Dosya oluşturulamadı.');let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function png(c){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Resim kaydedilemedi.')),'image/png'))}
+async function run(fn){if(busy)return;busy=true;document.querySelector('main').inert=true;try{await fn()}catch(e){msg(e.message||'Dosya okunamadı.',true)}finally{busy=false;document.querySelector('main').inert=false}}
+async function read(f){try{return await createImageBitmap(f)}catch{throw Error('Görsel açılamadı. PNG, JPG veya WebP kullan.')}}
+async function source(f,meta){let im=await read(f),w=im.width,h=im.height;
+if(meta){let q=meta.r;if(!q||!keys.every(k=>Number.isSafeInteger(q[k]))||q.x<0||q.y<0||q.w<1||q.h<1||q.x+q.w>w||q.y+q.h>h||meta.W!==w||meta.H!==h||![0,12].includes(meta.pad)||!/^([a-f0-9]{16})$/.test(meta.id))throw Error('Proje verileri geçersiz.')}
+if(base&&locked&&!confirm('Açık projenin yerine yeni dosya açılsın mı?')){im.close();return}
+base?.close();base=im;file=f;W=w;H=h;view.width=W;view.height=H;r=meta?.r||{x:Math.floor(w/4),y:Math.floor(h/4),w:Math.ceil(w/2),h:Math.ceil(h/2)};id=meta?.id;pad=meta?.pad||0;if(meta){$('frame').checked=!!pad;$('frame').onchange()}
+$('empty').hidden=true;photo.hidden=false;drawBox();zoom();lock(!!meta)}
+function border(c,verify=false){
+let g=c.getContext('2d'),w=c.width,h=c.height,n=0,bad=0;
+function strip(x,y,a,b){let data=verify?g.getImageData(x,y,a,b).data:null;
+for(let j=0;j<b;j+=4)for(let i=0;i<a;i+=4){let bit=parseInt(id[Math.floor(n/4)%16],16)>>(n%4)&1;n++;
+let cw=Math.min(4,a-i),ch=Math.min(4,b-j);
+if(!verify){g.fillStyle=bit?'#f5f5f5':'#101010';g.fillRect(x+i,y+j,cw,ch)}
+else{let k=((j+Math.floor(ch/2))*a+i+Math.floor(cw/2))*4;if(data[k+3]<240||Math.abs(data[k+1]-(bit?245:16))>70)bad++}}}
+strip(0,0,w,12);strip(0,h-12,w,12);strip(0,12,12,h-24);strip(w-12,12,12,h-24);return bad===0}
+on('cut',()=>run(async()=>{id=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('');pad=$('frame').checked?12:0;
+let c=canvas(r.w+2*pad,r.h+2*pad);c.getContext('2d').drawImage(base,r.x,r.y,r.w,r.h,pad,pad,r.w,r.h);if(pad)border(c);download(await png(c),'Parca_'+id+'_'+r.w+'x'+r.h+'.png');lock(true)}))
+on('save',()=>{let header=JSON.stringify({r,W,H,pad,id,type:file.type});download(new Blob(['PARCA1\n',header,'\n',file]),'Proje_'+id+'.parca');msg('Proje orijinal fotoğrafı ve kilitli seçimi içerir. Düzenlenmiş parçayı ayrıca sakla.')})
+async function project(f){try{let a=new Uint8Array(await f.slice(0,4096).arrayBuffer()),end=a.indexOf(10,7),dec=new TextDecoder();if(dec.decode(a.slice(0,7))!=='PARCA1\n'||end<8)throw Error();let m=JSON.parse(dec.decode(a.slice(7,end)));await source(f.slice(end+1,f.size,m.type),m)}catch{throw Error('Proje açılamadı. Geçerli bir .parca dosyası seç.')}}
+function render(which){let {x,y,w,h}=r;ctx.clearRect(x,y,w,h);ctx.drawImage(base,x,y,w,h,x,y,w,h);
+if(which==='after'){ctx.clearRect(x,y,w,h);ctx.drawImage(patch,x,y)}
+if(which==='diff'){let a=ctx.getImageData(x,y,w,h),b=patch.getContext('2d').getImageData(0,0,w,h).data;for(let i=0;i<b.length;i+=4){let d=Math.max(...[0,1,2,3].map(k=>Math.abs(a.data[i+k]-b[i+k])));a.data[i]=Math.min(255,d*5);a.data[i+1]=Math.min(220,d*2);a.data[i+2]=Math.min(185,d);a.data[i+3]=255}ctx.putImageData(a,x,y)}
+for(let k of ['before','after','diff'])$(k).classList.toggle('active',k===which);
+msg(which==='diff'?'Seçim içinde siyah pikseller aynı, renkli pikseller değişmiş.':which==='before'?'Orijinal fotoğraf gösteriliyor.':'Sonuç önizlemesi • İndirmeden önce kenarları kontrol et.')}
+for(let k of ['before','after','diff'])on(k,()=>render(k))
+async function piece(f){reset();let im=await read(f);try{
+let w=r.w+2*pad,h=r.h+2*pad;if(im.width!==w||im.height!==h)throw Error('Ölçü uyuşmuyor. Gelen '+im.width+' × '+im.height+' px. Beklenen '+w+' × '+h+' px. Parça yerleştirilmedi.');
+let token=f.name.match(/Parca_([0-9a-f]{16})/i)?.[1].toLowerCase();
+if(token&&token!==id)throw Error('Dosya kodu başka bir seçime ait. Parça reddedildi.');
+let c=canvas(w,h);c.getContext('2d').drawImage(im,0,0);if(pad&&!border(c,true))throw Error('Kodlu kenar eşleşmedi. Doğru parçayı, kenarı değiştirmeden PNG olarak yükle.');
+patch=canvas(r.w,r.h);patch.getContext('2d').drawImage(c,pad,pad,r.w,r.h,0,0,r.w,r.h);
+let ok=!!pad||token===id;$('check').className=ok?'good':'';$('check').textContent=pad?'✓ Ölçü ve kodlu çerçeve eşleşti.':ok?'✓ Ölçü ve dosya adı kodu eşleşti.':'Ölçü eşleşti. Dosya adı değiştiği için kimlik doğrulanamadı.';$('manual').hidden=ok;$('result').disabled=!ok;$('compare').hidden=false;render('after')
+}finally{im.close()}}
+$('approve').onchange=()=>$('result').disabled=!$('approve').checked;
+on('out',()=>run(async()=>{render('after');download(await png(view),'Tam_Resim_'+id+'.png');msg('Tam resim hazır • '+W+' × '+H+' px')}))
+for(let [k,v] of Object.entries({start:'src',new:'src',load:'piece',open:'project'}))on(k,()=>$(v).click())
+for(let [k,fn] of Object.entries({src:source,piece,project}))$(k).onchange=e=>{let f=e.target.files[0];e.target.value='';if(f)run(()=>fn(f))}
+window.ondragover=e=>e.preventDefault();stage.ondragover=()=>stage.classList.add('over');stage.ondragleave=()=>stage.classList.remove('over');window.ondrop=e=>{e.preventDefault();stage.classList.remove('over');let f=e.dataTransfer.files[0];if(f&&stage.contains(e.target))run(()=>/\.parca$/i.test(f.name)?project(f):locked?piece(f):source(f))}
+</script></html>
