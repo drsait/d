@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kolye İçin Yıldız Fotoğraf Kırpıcı ve 10x15 cm Şablon Oluşturucu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- iPhone HEIC/HEIF Dönüştürme Kütüphanesi -->
+    <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Özel Kaydırma Çubuğu (Slider) Stili */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            background: #e2e8f0;
+            height: 0.5rem;
+            border-radius: 9999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #4f46e5;
+            height: 1.25rem;
+            width: 1.25rem;
+            border-radius: 9999px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.1s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        /* Canvas Dokunma Etkileşimi */
+        #editorCanvas {
+            touch-action: none;
+            cursor: grab;
+        }
+        #editorCanvas:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Üst Başlık / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
+                    <svg class="w-6 h-6 text-indigo-600 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                    Kolye Yıldız Fotoğraf Kırpıcı
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Gerçek 10x15 cm (300 DPI) • Sıfır Kalite Kaybı • Baskıya Hazır Şablon</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    1181 × 1772 px (300 DPI)
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+        
+        <!-- Bildirim / Mesaj Kutusu -->
+        <div id="toast" class="hidden mb-6 p-4 rounded-xl border text-sm font-medium flex items-center gap-3 transition-all shadow-sm"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- Sol Panel: Canlı Önizleme ve Etkileşimli Kırpma Alanı -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-semibold text-slate-900">1. Fotoğrafı Hizala ve Kırp</h2>
+                        <span id="statusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Fotoğraf Bekleniyor</span>
+                    </div>
+
+                    <!-- Etkileşimli Canvas Kapsayıcısı -->
+                    <div class="relative w-full aspect-square max-w-[500px] mx-auto bg-slate-100 rounded-xl overflow-hidden border-2 border-dashed border-slate-300 flex items-center justify-center" id="canvasContainer">
+                        <canvas id="editorCanvas" class="w-full h-full block"></canvas>
+                        
+                        <!-- Fotoğraf yüklenmediğinde görünen bilgi ekranı -->
+                        <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+                            <div class="w-16 h-16 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                </svg>
+                            </div>
+                            <p class="text-sm font-semibold text-slate-700">Fotoğrafınızı Yükleyin</p>
+                            <p class="text-xs text-slate-500 mt-1 max-w-xs">Yüksek kaliteli orijinal fotoğrafınızı seçtikten sonra yıldız içinde sürükleyip yakınlaştırabilirsiniz.</p>
+                        </div>
+                    </div>
+
+                    <!-- Kontrol İpucu -->
+                    <p class="text-xs text-center text-slate-500 mt-3 flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"></path>
+                        </svg>
+                        Yüzleri ortalamak için fotoğrafı <strong>sürükleyin</strong> (fare veya parmakla).
+                    </p>
+                </div>
+            </div>
+
+            <!-- Sağ Panel: Yükleme, Zoom Ayarı ve İndirme Butonları -->
+            <div class="lg:col-span-5 flex flex-col gap-5">
+                
+                <!-- Fotoğraf Yükleme Kartı -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h2 class="text-base font-semibold text-slate-900 mb-3">2. Fotoğraf Seç</h2>
+                    <label for="imageInput" class="w-full cursor-pointer flex items-center justify-center gap-2 px-4 py-3.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold rounded-xl shadow-sm transition-colors text-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                        Bilgisayardan / Telefondan Yükle
+                    </label>
+                    <input type="file" id="imageInput" accept="image/*,.heic,.heif,.HEIC,.HEIF" class="hidden">
+                    <p id="fileInfo" class="text-xs text-slate-500 mt-2.5 text-center truncate">Desteklenenler: JPG, PNG, WebP, iPhone HEIC/HEIF</p>
+                </div>
+
+                <!-- Yakınlaştırma / Kontrol Kartı -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base font-semibold text-slate-900">3. Yakınlaştırma ve Konum</h2>
+                        <button id="resetBtn" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-40" disabled>
+                            Sıfırla
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-xs font-medium text-slate-600 mb-2">
+                                <span>Yakınlaştır (Zoom)</span>
+                                <span id="zoomValue" class="font-bold text-indigo-600">100%</span>
+                            </div>
+                            <input type="range" id="zoomSlider" min="0.2" max="4" step="0.01" value="1" class="w-full" disabled>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button id="zoomOutBtn" type="button" disabled class="flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors disabled:opacity-40">
+                                - Uzaklaştır
+                            </button>
+                            <button id="zoomInBtn" type="button" disabled class="flex items-center justify-center gap-1 py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors disabled:opacity-40">
+                                + Yakınlaştır
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- İndirme Kartı -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                    <h2 class="text-base font-semibold text-slate-900 mb-1">4. Yüksek Kaliteli İndir</h2>
+                    
+                    <button id="downloadSheetBtn" type="button" disabled class="w-full flex items-center justify-center gap-2 px-4 py-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold rounded-xl shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        10x15 cm Şablonu İndir (PNG - 300 DPI)
+                    </button>
+
+                    <button id="downloadSingleBtn" type="button" disabled class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-800 border-2 border-slate-200 font-semibold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm">
+                        <svg class="w-4 h-4 flex-shrink-0 text-indigo-600" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                        Sadece Tek Yıldız İndir (PNG)
+                    </button>
+
+                    <div class="mt-3 p-3 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 leading-relaxed">
+                        <strong>Baskı İpucu:</strong> Şablon <strong>7 mm'den 18 mm'ye kadar</strong> her boyuttan 2'şer adet içerir. Fotoğrafçıdan veya yazıcıdan çıktı alırken <strong>"10x15 cm kağıda ölçeklendirmeden / %100 birebir boyut"</strong> seçeneğini kullanın.
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Alt Bölüm: Şablon Önizleme Bilgisi -->
+        <section class="mt-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Şablonda Yer Alan Boyutlar (Her Birinden 2'şer Adet - Toplam 24 Yıldız)</h3>
+            <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">7 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">8 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">9 mm</span>
+                <span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">10 mm (1.0 cm)</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">11 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">12 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">13 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">14 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">15 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">16 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">17 mm</span>
+                <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">18 mm</span>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- DOM Elemanları ---
+        const imageInput = document.getElementById('imageInput');
+        const editorCanvas = document.getElementById('editorCanvas');
+        const ctx = editorCanvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const emptyState = document.getElementById('emptyState');
+        const statusBadge = document.getElementById('statusBadge');
+        const fileInfo = document.getElementById('fileInfo');
+        const toast = document.getElementById('toast');
+
+        const zoomSlider = document.getElementById('zoomSlider');
+        const zoomValue = document.getElementById('zoomValue');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const downloadSheetBtn = document.getElementById('downloadSheetBtn');
+        const downloadSingleBtn = document.getElementById('downloadSingleBtn');
+
+        // --- Uygulama Durumu (State) ---
+        let loadedImg = null;
+        let baseScale = 1;      // Fotoğrafın yıldıza sığması için başlangıç ölçeği
+        let userZoom = 1;       // Kullanıcının seçtiği ekstra yakınlaştırma
+        let panX = 0;           // X ekseni kaydırma (normalleştirilmiş editor birimi)
+        let panY = 0;           // Y ekseni kaydırma
+        let isDragging = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // İç düzenleyici çözünürlüğü (Keskin görünüm için sabit yüksek çözünürlük)
+        const EDITOR_SIZE = 1000;
+        const STAR_RADIUS = 420; // Editör içindeki yıldızın dış yarıçapı (merkezden köşeye)
+
+        // Gerçek 300 DPI sabitleri (10x15 cm)
+        const DPI = 300;
+        const MM_TO_PX = DPI / 25.4; // 1 mm ≈ 11.811 px
+        const SHEET_W = 1181;        // 10 cm = 1181 px
+        const SHEET_H = 1772;        // 15 cm = 1772 px
+
+        // Canvas boyutunu ayarla
+        function setupCanvas() {
+            editorCanvas.width = EDITOR_SIZE;
+            editorCanvas.height = EDITOR_SIZE;
+            drawEditor();
+        }
+
+        // Bildirim gösterme fonksiyonu (alert yerine)
+        function showMessage(text, type = 'success') {
+            toast.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-red-50', 'border-red-200', 'text-red-800');
+            if (type === 'success') {
+                toast.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+            } else {
+                toast.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+            }
+            toast.textContent = text;
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 4500);
+        }
+
+        // 5 Köşeli Yıldız Çizim Yolu (Path) Oluşturucu
+        function traceStarPath(context, cx, cy, outerR, innerR) {
+            const spikes = 5;
+            let rot = Math.PI / 2 * 3;
+            const step = Math.PI / spikes;
+
+            context.beginPath();
+            context.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                context.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                context.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            context.closePath();
+        }
+
+        // Editör Ekranını Çiz
+        function drawEditor() {
+            ctx.clearRect(0, 0, EDITOR_SIZE, EDITOR_SIZE);
+
+            // Arka plan
+            ctx.fillStyle = '#f1f5f9';
+            ctx.fillRect(0, 0, EDITOR_SIZE, EDITOR_SIZE);
+
+            const cx = EDITOR_SIZE / 2;
+            const cy = EDITOR_SIZE / 2;
+            const innerR = STAR_RADIUS * 0.42;
+
+            if (loadedImg) {
+                const totalScale = baseScale * userZoom;
+                const drawW = loadedImg.width * totalScale;
+                const drawH = loadedImg.height * totalScale;
+                const imgX = cx - drawW / 2 + panX;
+                const imgY = cy - drawH / 2 + panY;
+
+                // 1) Dışarıda kalan kısmı yarı saydam göster (kullanıcı rahat hizalasın)
+                ctx.save();
+                ctx.globalAlpha = 0.25;
+                ctx.drawImage(loadedImg, imgX, imgY, drawW, drawH);
+                ctx.restore();
+
+                // 2) Yıldızın içini tam netlikte çiz
+                ctx.save();
+                traceStarPath(ctx, cx, cy, STAR_RADIUS, innerR);
+                ctx.clip();
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(loadedImg, imgX, imgY, drawW, drawH);
+                ctx.restore();
+
+                // 3) Kesikli kesim çizgisi ve ince beyaz kontur
+                ctx.save();
+        // Görsel Yükleme İşlemi (HEIC / HEIF Desteği Dahil)
+        function loadImageFromBlobOrFile(blob, originalName) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    loadedImg = img;
+                    // Fotoğrafın yıldız çapına rahatça oturması için başlangıç ölçeği
+                    const targetSpan = STAR_RADIUS * 1.9;
+                    baseScale = Math.max(targetSpan / img.width, targetSpan / img.height);
+                    userZoom = 1;
+                    panX = 0;
+                    panY = 0;
+
+                    zoomSlider.value = 1;
+                    zoomValue.textContent = '100%';
+                    emptyState.classList.add('hidden');
+                    statusBadge.textContent = 'Düzenlemeye Hazır';
+                    statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    fileInfo.textContent = `${originalName} (${img.width} × ${img.height} px)`;
+
+                    setControlsEnabled(true);
+                    drawEditor();
+                    showMessage('Fotoğraf yüksek kalitede yüklendi. Yıldızın içine göre sürükleyip ortalayabilirsiniz.', 'success');
+                };
+                img.onerror = () => {
+                    statusBadge.textContent = 'Hata';
+                    statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200';
+                    showMessage('Fotoğraf yüklenirken bir hata oluştu. Lütfen geçerli bir görsel seçin.', 'error');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(blob);
+        }
+
+        imageInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const fileNameLower = file.name.toLowerCase();
+            const isHeic = fileNameLower.endsWith('.heic') ||
+                           fileNameLower.endsWith('.heif') ||
+                           file.type === 'image/heic' ||
+                           file.type === 'image/heif';
+
+            if (isHeic) {
+                statusBadge.textContent = 'HEIC Dönüştürülüyor...';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 animate-pulse';
+                fileInfo.textContent = 'iPhone HEIC fotoğrafı yüksek kalitede dönüştürülüyor...';
+
+                try {
+                    if (typeof heic2any !== 'undefined') {
+                        const convertedBlob = await heic2any({
+                            blob: file,
+                            toType: 'image/jpeg',
+                            quality: 0.98
+                        });
+                        const finalBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+                        loadImageFromBlobOrFile(finalBlob, file.name);
+                        return;
+                    }
+                } catch (err) {
+                    // Safari gibi HEIC'i yerel destekleyen tarayıcılar için fallback
+                    console.warn('heic2any dönüştürme atlandı, yerel yükleme deneniyor:', err);
+                }
+            }
+
+            loadImageFromBlobOrFile(file, file.name);
+        });
+
+        // Zoom Slider Değişikliği
+        function updateZoom(newZoom) {
+            userZoom = Math.min(4, Math.max(0.2, newZoom));
+            zoomSlider.value = userZoom.toFixed(2);
+            zoomValue.textContent = `${Math.round(userZoom * 100)}%`;
+            drawEditor();
+        }
+
+        zoomSlider.addEventListener('input', (e) => updateZoom(parseFloat(e.target.value)));
+        zoomInBtn.addEventListener('click', () => updateZoom(userZoom + 0.1));
+        zoomOutBtn.addEventListener('click', () => updateZoom(userZoom - 0.1));
+        resetBtn.addEventListener('click', () => {
+            panX = 0;
+            panY = 0;
+            updateZoom(1);
+        });
+
+        // Fare ve Dokunma ile Sürükleme (Pan) Desteği
+        function getPointerPos(e) {
+            const rect = editorCanvas.getBoundingClientRect();
+            const scaleX = EDITOR_SIZE / rect.width;
+            const scaleY = EDITOR_SIZE / rect.height;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function onPointerDown(e) {
+            if (!loadedImg) return;
+            isDragging = true;
+            const pos = getPointerPos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging || !loadedImg) return;
+            e.preventDefault();
+            const pos = getPointerPos(e);
+            panX += pos.x - lastX;
+            panY += pos.y - lastY;
+            lastX = pos.x;
+            lastY = pos.y;
+            drawEditor();
+        }
+
+        function onPointerUp() {
+            isDragging = false;
+        }
+
+        editorCanvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+
+        editorCanvas.addEventListener('touchstart', onPointerDown, { passive: false });
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+
+        // Belirli bir tuval üzerinde yüksek kaliteli yıldız fotoğrafı çizme yardımcı fonksiyonu
+        function drawStarPhoto(targetCtx, cx, cy, outerR, dashWidth = 1.5, dashPattern = [4, 3]) {
+            const innerR = outerR * 0.42;
+            const ratio = outerR / STAR_RADIUS;
+
+            targetCtx.save();
+            traceStarPath(targetCtx, cx, cy, outerR, innerR);
+            targetCtx.clip();
+
+            const totalScale = baseScale * userZoom * ratio;
+            const drawW = loadedImg.width * totalScale;
+            const drawH = loadedImg.height * totalScale;
+            const imgX = cx - drawW / 2 + panX * ratio;
+            const imgY = cy - drawH / 2 + panY * ratio;
+
+            targetCtx.imageSmoothingEnabled = true;
+            targetCtx.imageSmoothingQuality = 'high';
+            targetCtx.drawImage(loadedImg, imgX, imgY, drawW, drawH);
+            targetCtx.restore();
+
+            // Dış ince kesikli kesim çizgisi
+            targetCtx.save();
+            traceStarPath(targetCtx, cx, cy, outerR + (dashWidth * 0.6), innerR + (dashWidth * 0.4));
+            targetCtx.strokeStyle = '#334155';
+            targetCtx.lineWidth = dashWidth;
+            targetCtx.setLineDash(dashPattern);
+            targetCtx.stroke();
+            targetCtx.restore();
+        }
+
+        // 10x15 cm (300 DPI) Şablon Oluştur ve İndir
+        downloadSheetBtn.addEventListener('click', () => {
+            if (!loadedImg) return;
+
+            try {
+                const sheetCanvas = document.createElement('canvas');
+                sheetCanvas.width = SHEET_W;
+                sheetCanvas.height = SHEET_H;
+                const sCtx = sheetCanvas.getContext('2d');
+
+                // Saf beyaz baskı arka planı
+                sCtx.fillStyle = '#ffffff';
+                sCtx.fillRect(0, 0, SHEET_W, SHEET_H);
+
+                // Üst Başlık
+                sCtx.textAlign = 'center';
+                sCtx.fillStyle = '#0f172a';
+                sCtx.font = 'bold 34px Inter, Arial, sans-serif';
+                sCtx.fillText('10x15 cm KOLYE İÇİN YILDIZ FOTOĞRAF ŞABLONU', SHEET_W / 2, 78);
+
+                sCtx.fillStyle = '#475569';
+                sCtx.font = '500 24px Inter, Arial, sans-serif';
+                sCtx.fillText("Her boyuttan 2'şer adet • Gerçek 300 DPI baskı boyutu (ölçeksiz / %100 basınız)", SHEET_W / 2, 118);
+
+                // 7 mm'den 18 mm'ye kadar boyutlar (4 satır × 3 sütun = 12 boyut, her biri 2'şerli = 24 yıldız)
+                const sizesMm = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+                const cols = 3;
+                const marginX = 50;
+                const usableW = SHEET_W - marginX * 2;
+                const cellW = usableW / cols;
+
+                const rowYPositions = [290, 620, 990, 1380];
+
+                sizesMm.forEach((mm, index) => {
+                    const row = Math.floor(index / cols);
+                    const col = index % cols;
+                    const cellCenterX = marginX + col * cellW + cellW / 2;
+                    const centerY = rowYPositions[row];
+
+                    // Yıldız dış çapı = mm, yarıçapı = (mm / 2) * MM_TO_PX
+                    const outerRadiusPx = (mm / 2) * MM_TO_PX;
+                    const gapBetweenPair = Math.max(22, outerRadiusPx * 0.35);
+
+                    const leftStarX = cellCenterX - outerRadiusPx - gapBetweenPair / 2;
+                    const rightStarX = cellCenterX + outerRadiusPx + gapBetweenPair / 2;
+
+                    // İkişerli yıldızları çiz
+                    drawStarPhoto(sCtx, leftStarX, centerY, outerRadiusPx, 1.5, [5, 4]);
+                    drawStarPhoto(sCtx, rightStarX, centerY, outerRadiusPx, 1.5, [5, 4]);
+
+                    // Etiket
+                    const labelY = centerY + outerRadiusPx + 36;
+                    sCtx.fillStyle = mm === 10 ? '#4338ca' : '#0f172a';
+                    sCtx.font = mm === 10 ? 'bold 26px Inter, Arial, sans-serif' : 'bold 24px Inter, Arial, sans-serif';
+                    sCtx.fillText(`${mm} mm`, cellCenterX, labelY);
+
+                    sCtx.fillStyle = '#64748b';
+                    sCtx.font = '500 20px Inter, Arial, sans-serif';
+                    sCtx.fillText(`(${(mm / 10).toFixed(1)} cm)`, cellCenterX, labelY + 26);
+                });
+
+                // Alt Bilgi Notu
+                sCtx.fillStyle = '#334155';
+                sCtx.font = 'bold 21px Inter, Arial, sans-serif';
+                sCtx.fillText('Not: 10x15 cm fotoğraf kağıdına birebir (%100 / ölçeksiz) bastırınız.', SHEET_W / 2, SHEET_H - 92);
+                sCtx.font = '400 20px Inter, Arial, sans-serif';
+                sCtx.fillStyle = '#64748b';
+                sCtx.fillText('Kesikli çizgilerin içinden keserek kolyenize yerleştirebilirsiniz.', SHEET_W / 2, SHEET_H - 58);
+
+                // PNG olarak indir
+                const link = document.createElement('a');
+                link.download = 'kolye_yildiz_sablonu_10x15_300dpi.png';
+                link.href = sheetCanvas.toDataURL('image/png');
+                link.click();
+
+                showMessage('10x15 cm (300 DPI) şablonunuz başarıyla indirildi!', 'success');
+            } catch (err) {
+                showMessage('Şablon oluşturulurken bir hata oluştu: ' + err.message, 'error');
+            }
+        });
+
+        // Sadece Tek Yıldız PNG Olarak İndir (Şeffaf Arka Plan, Yüksek Çözünürlük)
+        downloadSingleBtn.addEventListener('click', () => {
+            if (!loadedImg) return;
+
+            try {
+                const singleSize = 1200;
+                const singleCanvas = document.createElement('canvas');
+                singleCanvas.width = singleSize;
+                singleCanvas.height = singleSize;
+                const singleCtx = singleCanvas.getContext('2d');
+
+                drawStarPhoto(singleCtx, singleSize / 2, singleSize / 2, 520, 3, [12, 8]);
+
+                const link = document.createElement('a');
+                link.download = 'kolye_tek_yildiz.png';
+                link.href = singleCanvas.toDataURL('image/png');
+                link.click();
+
+                showMessage('Tek yıldız fotoğrafınız şeffaf arka planlı PNG olarak indirildi!', 'success');
+            } catch (err) {
+                showMessage('Tek yıldız indirilirken bir hata oluştu: ' + err.message, 'error');
+            }
+        });
+
+        // Başlangıçta canvas'ı hazırla
+        setupCanvas();
+    </script>
+</body>
+</html>
