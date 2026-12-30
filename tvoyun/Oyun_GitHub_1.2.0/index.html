@@ -1,0 +1,222 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oyun</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f8f8ff;font-family:Arial,sans-serif;background:radial-gradient(ellipse at 85% 10%,#34306e,transparent 60%),#0d1126;height:100vh;overflow:hidden}
+main{width:87%;margin:auto;padding-top:7vh}header,footer{display:flex;justify-content:space-between;align-items:center}h1{font-size:6vh;margin:0;letter-spacing:-.3vh}h1 i{color:#78f6ce;font-style:normal}h2{font-size:3vh;margin:6vh 0 2.5vh}
+button{font: bold 2.5vh Arial;color:white;background:#23294a;border:2px solid #4d557b;border-radius:1.7vh;padding:1.6vh 2.7vh;cursor:pointer;outline:none}button:focus,button:hover{border-color:#8affdf;box-shadow:0 0 0 .45vh #56edc677}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:3vh;max-height:55vh;overflow:auto;padding:1.2vh;margin:-1.2vh}
+#cards button{padding:0;text-align:left;border-radius:2.7vh;overflow:hidden;min-width:0}#cards span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1.8vh 2.6vh;font-size:3vh}
+canvas{display:block;width:100%;height:18vh}footer{margin-top:5vh;color:#c6cbe3;font-size:2.3vh}#status{font-size:2.2vh;color:#89f4d2}
+iframe{position:fixed;inset:0;top:0;left:0;width:100%;height:100%;border:none;background:#11152a}
+#return{position:fixed;top:0;left:45%;width:10%;padding:0;height:3.5vh;font-size:2vh}
+@media(max-aspect-ratio:1/1){#cards{grid-template-columns:repeat(2,1fr)}canvas{height:13vh}footer{font-size:1.8vh}#status{max-width:50%}}
+
+#pad{position:fixed;top:0;left:0;width:100%;height:100%;background:#080b20ed;z-index:9;padding:6vh 9vw}
+#pad section{background:#202442;border:2px solid #504873;border-radius:3vh;padding:4vh}
+#pad h2{margin:0 0 3vh;font-size:4vh}#bindings{max-height:56vh;overflow:auto}
+#bindings button{display:block;width:100%;margin:.6vh auto;font-size:2.7vh}
+#bindings.target{display:grid;grid-template-columns:repeat(6,1fr);grid-gap:.7vh}
+#bindings.target button{padding:1.4vh 0;font-size:2.3vh;margin:0}
+#bindings .lit{background:#77f6d1;color:#102634}
+#tip{font-size:2.5vh}#closePad{float:right}#config{margin:0 1vw}
+@media(max-aspect-ratio:1/1){#config,header button{padding:1vh;font-size:2vh}#bindings.target button{font-size:1.7vh}}
+</style>
+<main><header><h1>Oy<i>un</i></h1><div><button id="config">Kumanda · 0</button><button id="reload">Yenile</button> <button id="setup" hidden>Bağlantı</button></div></header>
+<h2>Oyunlarım</h2><div id="cards"></div>
+<footer><span>Yön tuşlarıyla seç &nbsp; • &nbsp; OK ile başla</span><span id="status">Açılıyor…</span></footer></main><div id="pad" hidden><section><button id="closePad">Kapat</button><h2 id="which"></h2><div id="bindings"></div><p id="tip"></p></section></div>
+<button id="return" hidden>Oyunlar</button>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),hosted=parent!==window;
+let games=[],active=null,playing='',build='',busy=false,selected='',lastCheck=0;
+const defaults=['oyunlar/Tetris.html','oyunlar/Hafiza.html'];
+const storeKey=p=>'oyun.controls.v1.'+p;
+const names={8:'Geri sil',9:'Tab',13:'OK / Enter',16:'Shift',17:'Ctrl',18:'Alt',27:'Esc',32:'Boşluk',37:'← Sol',38:'↑ Yukarı',39:'→ Sağ',40:'↓ Aşağı',403:'Kırmızı',404:'Yeşil',405:'Sarı',406:'Mavi',415:'Oynat',19:'Duraklat',413:'Durdur'};
+const keys=[37,38,39,40,13,32,27,8,9,16,17,18,19,403,404,405,406,415,413];
+for(let n=65;n<=90;n++)keys.push(n);
+for(let n=48;n<=57;n++)keys.push(n);
+function keyName(n){return names[n]||(n>=48&&n<=90?String.fromCharCode(n):'Tuş '+n)}
+function readPad(path){try{return JSON.parse(localStorage.getItem(storeKey(path)))||{}}catch(e){return {}}}
+function keyCodeOf(e){const n=e.keyCode||e.which;return n===23?13:n>=96&&n<=105?n-48:n}
+let padGame='',mode='',row=0,source=0,target=0,custom={};
+function padRows(){return Object.keys(custom).map(Number).concat(['add','reset','close'])}
+function openPad(path){
+ if(!path||active)return;
+ selected=padGame=path;row=0;custom=readPad(path);mode='list';$('pad').hidden=false;paintPad()
+}
+function savePad(){
+ try{localStorage.setItem(storeKey(padGame),JSON.stringify(custom));return 'Kaydedildi.'}catch(e){return 'Kayıt yapılamadı. Cihazın depolama ayarlarını kontrol et.'}
+}
+function closePad(){mode='';$('pad').hidden=true;const b=$('cards').children[games.indexOf(padGame)];if(b)b.focus()}
+function paintPad(message){
+ $('which').textContent=title(padGame)+' · Kumanda';
+ const box=$('bindings');box.textContent='';
+ function add(text,lit,fn){let b=document.createElement('button');b.textContent=text;if(lit)b.className='lit';b.onclick=fn;box.appendChild(b)}
+ box.className=mode;
+ if(mode==='list')padRows().forEach((v,j)=>add(({add:'+ Tuş ata',reset:'Bu oyunun atamalarını sıfırla',close:'Tamam'})[v]||keyName(v)+'   →   '+keyName(custom[v]),j===row,()=>{row=j;pickPad()}));
+ if(mode==='target'){
+ keys.forEach((v,j)=>add(keyName(v),target===j,()=>{target=j;pickPad()}));
+ add('Kaldır',target===keys.length,()=>{target=keys.length;pickPad()})
+ }
+ if(mode==='source')add('Kumandada atamak istediğin tuşa bas',true,()=>{mode='list';paintPad()});
+ if(mode==='confirm')add('Sıfırlamak için OK tuşuna bas',true,pickPad);
+ $('tip').textContent=message||(mode==='target'?keyName(source)+' hangi tuş gibi çalışsın?    Geri ile iptal et.':mode==='list'?'Yönlerle seç · OK ile düzenle · Geri ile kapat':'Vazgeçmek için Geri tuşuna bas.');
+ const lit=box.querySelector('.lit');if(lit)lit.scrollIntoView({block:'nearest'})
+}
+function pickPad(){
+ if(mode==='list'){
+ const v=padRows()[row];if(v==='close')return closePad();
+ if(v==='add')mode='source';else if(v==='reset')mode='confirm';
+ else{source=v;target=Math.max(0,keys.indexOf(custom[v]));mode='target'}
+ return paintPad()
+ }
+ if(mode==='confirm')custom={};
+ else if(mode==='target'){if(keys[target]===undefined||keys[target]===source)delete custom[source];else custom[source]=keys[target]}
+ else return;
+ mode='list';row=Math.max(0,padRows().indexOf(source));paintPad(savePad())
+}
+function padKey(e){
+ const n=keyCodeOf(e);
+ if(e.repeat&&![37,38,39,40].includes(n))return;
+ if([461,8,27].includes(n)){if(mode==='list')closePad();else{mode='list';paintPad()}return}
+ if(mode==='source'){if(!n||e.repeat)return;source=n;target=Math.max(0,keys.indexOf(custom[n]||n));mode='target';paintPad();return}
+ if(n===13)return pickPad();
+ if(mode==='list'){row=(row+padRows().length+([37,38].includes(n)?-1:1))%padRows().length}
+ else if(mode==='target'){target=(target+keys.length+1+({37:-1,38:-6,39:1,40:6}[n]||0))%(keys.length+1)}
+ paintPad()
+}
+function attach(w){
+ if(!active||w!==active.contentWindow)return;
+ const map=readPad(playing),synthetic=new WeakSet(),back=[461,27,8];
+ function handle(e){
+ if(synthetic.has(e))return;
+ const n=keyCodeOf(e);
+ if(back.includes(n)&&!defaults.includes(playing)){e.preventDefault();e.stopImmediatePropagation();if(e.type==='keydown'&&!e.repeat)home();return}
+ const v=map[n];if(!keys.includes(v))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const label=({8:'Backspace',9:'Tab',13:'Enter',16:'Shift',17:'Control',18:'Alt',19:'Pause',27:'Escape',32:' ',37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',415:'MediaPlay',413:'MediaStop'})[v]||String.fromCharCode(v).toLowerCase();
+ const code=v>=65&&v<=90?'Key'+label.toUpperCase():v>=48&&v<=57?'Digit'+label:v===32?'Space':label;
+ const ev=new w.KeyboardEvent(e.type,{key:label,code:code,which:v,keyCode:v,bubbles:true,cancelable:true,repeat:e.repeat,shiftKey:v===16&&e.type!=='keyup',ctrlKey:v===17&&e.type!=='keyup'});
+ for(const k of ['keyCode','which'])if(ev[k]!==v)Object.defineProperty(ev,k,{value:v});
+ synthetic.add(ev);e.target.dispatchEvent(ev)
+ }
+ for(const type of ['keydown','keyup','keypress'])w.addEventListener(type,handle,true)
+}
+
+$('closePad').onclick=closePad;
+$('config').onclick=()=>openPad(selected||games[0]);
+function valid(path){return typeof path==='string'&&/^oyunlar\/(?:[^/]+\/)*[^/]+\.html$/i.test(path)&&!/[?#%\\]/.test(path)&&!path.split('/').some(v=>v==='..'||v==='.')}
+function title(path){const t=path.slice(8,-5).replace(/\/index$/i,'').split('/').pop().replace(/[-_]/g,' ');return t==='Hafiza'?'Hafıza':t}
+function embedded(html){
+ for(const tag of (html||'').match(/<link\b[^>]*>/gi)||[]){
+  if(!/\srel\s*=\s*["'](?:shortcut )?icon["']/i.test(tag))continue;
+  const m=tag.match(/\shref\s*=\s*["'](data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+\/=]+)["']/i);
+  if(m)return m[1]
+ }
+ return ''
+}
+function cover(cv,i,path,html){
+ const uri=embedded(html);
+ if(!uri)return art(cv,i,path);
+ const c=cv.getContext('2d'),img=new Image();
+ img.onerror=()=>art(cv,i,path);
+ img.onload=()=>{
+ const tones=['#395db9','#9e3560','#19697c','#6544a2','#126956','#93452b'];
+ let n=0;for(let j=0;j<path.length;j++)n+=path.charCodeAt(j);
+ const g=c.createRadialGradient(250,100,5,250,90,270);
+ g.addColorStop(0,tones[n%6]);g.addColorStop(1,'#10142d');c.fillStyle=g;c.fillRect(0,0,500,190);
+ for(let j=0;j<42;j++){const x=(j*73+n)%500,y=(j*j*13+n)%190,d=j%4+1;c.fillStyle='#ffffff4a';c.fillRect(x,y,d,d)}
+ const scale=Math.min(445/img.width,172/img.height),w=img.width*scale,h=img.height*scale;
+ c.save();c.shadowColor='#07072188';c.shadowBlur=10;c.shadowOffsetY=5;c.drawImage(img,(500-w)/2,(190-h)/2,w,h);c.restore()
+ };
+ img.src=uri
+}
+
+function art(cv,i,path){
+ const c=cv.getContext('2d'),g=c.createLinearGradient(0,0,500,190);
+ g.addColorStop(0,['#214e81','#982865','#266265','#704295'][i%4]);g.addColorStop(1,'#211d4b');c.fillStyle=g;c.fillRect(0,0,500,190);
+ const palette=['#64f6c1','#ff7b9e','#ffd16a','#9fa4ff','#6ddcff'];
+ for(let j=0;j<55;j++){c.fillStyle='#ffffff47';c.fillRect(j*73%500,j*j*79%190,3,3)}
+ if(path===defaults[0]){
+ ['001000','011030','012333','442255'].forEach((r,y)=>Array.from(r).forEach((v,x)=>{if(+v){c.fillStyle=palette[v-1];c.fillRect(136+x*39,18+y*39,35,35);c.fillStyle='#ffffff77';c.fillRect(139+x*39,21+y*39,29,4)}}))
+ }else if(path===defaults[1]){
+ for(let d of [-1,1]){c.save();c.translate(250+d*58,95);c.rotate(d*.17);c.fillStyle='#fff4e3';c.fillRect(-49,-67,98,134);c.fillStyle='#ed4673';c.beginPath();c.moveTo(0,30);c.bezierCurveTo(-77,-20,-12,-46,0,-17);c.bezierCurveTo(12,-46,77,-20,0,30);c.fill();c.restore()}
+ }else{c.fillStyle=palette[i%5];c.font='bold 115px Arial';c.textAlign='center';c.fillText(title(path).slice(0,2).toUpperCase(),250,134)}
+}
+function menu(list){
+ games=list;const cards=$('cards');cards.textContent='';
+ games.forEach((path,i)=>{const b=document.createElement('button'),v=document.createElement('canvas'),s=document.createElement('span');v.width=500;v.height=190;art(v,i,path);fetch(fresh(path),{cache:'no-store',credentials:'same-origin'}).then(res=>res.ok?res.text():'').then(html=>{if(v.parentNode&&embedded(html))cover(v,i,path,html)}).catch(()=>{});s.textContent=title(path);b.appendChild(v);b.appendChild(s);cards.appendChild(b);b.onclick=()=>launch(path);b.onfocus=()=>selected=path});
+ if(!active&&games.length)cards.children[Math.max(0,games.indexOf(selected))].focus()
+}
+function fresh(path){return path.split('/').map(encodeURIComponent).join('/')+'?v='+Date.now()}
+async function check(){
+ if(mode||active||busy||location.protocol==='file:')return;
+ busy=true;lastCheck=Date.now();
+ const signal=new AbortController(),timer=setTimeout(()=>signal.abort(),10000);
+ try{let data;
+ try{
+  const res=await fetch(fresh('liste.json'),{cache:'no-store',signal:signal.signal});
+  if(!res.ok)throw Error();
+  data=await res.json();if(!data.build||!data.games.some(valid))throw Error()
+ }catch(err){
+  if(location.hostname!=='drsait.github.io')throw err;
+  const api=await fetch('https://api.github.com/repos/drsait/d/contents/tvoyun/oyunlar',{signal:signal.signal,credentials:'omit'});
+  if(!api.ok)throw Error();
+  const files=await api.json();
+  data={build:'public-directory',games:files.filter(f=>f.type==='file').map(f=>'oyunlar/'+f.name)}
+ }
+ const list=data.games.filter(valid);if(!list.length)throw Error();
+ if(!mode&&!active&&build&&build!=='public-directory'&&data.build!=='public-directory'&&data.build!==build){location.replace(fresh('index.html'));return}
+ build=data.build;list.sort((a,b)=>(a===defaults[0]?-1:b===defaults[0]?1:a.localeCompare(b,'tr')));
+ if(!mode&&!active&&JSON.stringify(list)!==JSON.stringify(games))menu(list);
+ $('status').textContent=list.length+' oyun  ·  Güncel'
+ }catch(e){$('status').textContent='Liste alınamadı · Yenile ile tekrar dene'}finally{clearTimeout(timer);busy=false}
+}
+function home(){
+ if(!active)return;
+ active.remove();active=null;playing='';$('return').hidden=true;
+ const i=games.indexOf(selected);if(i>=0)$('cards').children[i].focus();check()
+}
+async function launch(path){
+ if(active)return;
+ selected=playing=path;
+ const f=document.createElement('iframe');active=f;f.title=title(path);
+ const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),15000);
+ try{
+ let html;
+ if(location.protocol==='file:'&&window.packed&&window.packed[path])html=window.packed[path];
+ else if(location.protocol==='file:'){f.onload=()=>{try{attach(f.contentWindow)}catch(e){}f.contentWindow.focus()};f.src=fresh(path);document.body.appendChild(f);return}
+ else{
+ const res=await fetch(fresh(path),{cache:'no-store',signal:timeout.signal});
+ if(!res.ok||new URL(res.url).origin!==location.origin)throw Error();
+ html=await res.text()
+ }
+ if(active!==f)return;
+ const base=new URL(fresh(path),location.href).href.replace(/"/g,'%22');
+ const hook='<base href="'+base+'"><script>parent.attach(window)<\/script>';
+ const head=/<head(?:\s[^>]*)?>/i;
+ html=html.replace(/<base\s[^>]*>/ig,'');
+ f.srcdoc=head.test(html)?html.replace(head,m=>m+hook):'<!doctype html>'+hook+html.replace(/<!doctype[^>]*>/i,'');
+ f.onload=()=>{if(active!==f)return;f.contentWindow.focus();if(!defaults.includes(path)){$('return').hidden=false;$('return').style.zIndex=3}};
+ document.body.appendChild(f);f.focus()
+ }catch(e){if(active===f){home();$('status').textContent='Oyun yüklenemedi · Tekrar dene'}}finally{clearTimeout(timer)}
+}
+window.addEventListener('message',e=>{if(active&&e.source===active.contentWindow&&e.data==='oyun:menu')home()});
+$('return').onclick=home;$('reload').onclick=()=>location.replace(fresh('index.html'));
+$('setup').hidden=!hosted;$('setup').onclick=()=>parent.postMessage('oyun:settings','*');
+window.addEventListener('keydown',e=>{
+ const n=keyCodeOf(e);if(mode){e.preventDefault();padKey(e);return}if(active){if([461,27,8].includes(n))home();return}
+ if(n===48){e.preventDefault();if(!e.repeat)openPad(selected||games[0]);return}
+ const cards=$('cards').children,idx=Array.from(cards).indexOf(document.activeElement);
+ if([13,23].includes(n)){e.preventDefault();if(!e.repeat)(document.activeElement.tagName==='BUTTON'?document.activeElement:cards[0]).click();return}
+ if([461,8,27].includes(n)){e.preventDefault();if(hosted)$('setup').click();return}
+ if(![37,38,39,40].includes(n))return;e.preventDefault();
+ const cols=innerWidth>innerHeight?3:2;
+ if(idx<0){if(n===40)cards[0].focus();else{const top=[$('config'),$('reload')];if(hosted)top.push($('setup'));top[Math.max(0,Math.min(top.length-1,top.indexOf(document.activeElement)+(n===39?1:-1)))].focus()}}
+ else if(n===38&&idx<cols)$('config').focus();
+ else cards[Math.max(0,Math.min(cards.length-1,idx+({37:-1,38:-cols,39:1,40:cols}[n])))].focus()
+});
+menu(defaults);if(hosted)parent.postMessage('oyun:ready','*');
+if(location.protocol==='file:')$('status').textContent='Yerel sürüm';else check();
+setInterval(()=>{if(!document.hidden&&!active&&Date.now()-lastCheck>=55000)check()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!active)check()});
+</script></html>
