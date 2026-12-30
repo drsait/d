@@ -1,0 +1,19 @@
+---
+layout: null
+---
+{
+  "build": "{{ site.time | date: '%s' }}",
+  "games": [
+    {% assign first = true %}
+    {% for f in site.static_files %}
+      {% assign path = f.path | remove_first: '/' %}
+      {% assign folder = path | slice: 0, 15 %}
+      {% assign ext = f.extname | downcase %}
+      {% if folder == 'tvoyun/oyunlar/' and ext == '.html' %}
+        {% unless first %},{% endunless %}
+        {{ path | remove_first: 'tvoyun/' | jsonify }}
+        {% assign first = false %}
+      {% endif %}
+    {% endfor %}
+  ]
+}

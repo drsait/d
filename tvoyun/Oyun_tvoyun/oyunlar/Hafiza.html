@@ -1,0 +1,27 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hafıza</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#532859,#181630 80%);color:#fff8ed;font:3vh Arial;margin:0;height:100vh;display:flex;align-items:center;justify-content:center}
+main{width:104vh;max-width:92vw;text-align:center}header{display:flex;justify-content:space-between;align-items:center}button{background:#472e65;color:#fff3e9;border:2px solid #986b9c;border-radius:2vh;cursor:pointer;font:bold 2.5vh Arial;padding:1.2vh 2vh}#grid{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:1.7vh;margin:3vh 0}#grid button{height:15vh;font-size:8vh;line-height:1;background:linear-gradient(120deg,#9c4c8b,#673c94);outline:none;box-shadow:0 .6vh #291841}#grid .open{background:#fff2e1}#grid .found{background:#b7ffdc;opacity:.7}#grid button:focus,button:hover{border-color:#fff;box-shadow:0 0 0 .55vh #ffc858;opacity:1}
+</style><main><header><button id="quit">‹ Oyunlar</button><strong>HAFIZA</strong><span id="moves"></span></header><div id="grid"></div><button id="again">Yeni oyun</button></main>
+<script>
+const el=id=>document.getElementById(id),symbols='♥★◆●▲☀♣✿',colors=['#e43a69','#d49100','#744acc','#218d72','#3374d6','#ee6d1b','#393b58','#d5389c'];
+let cards,first,busy,solved,turns,i,timer;
+function exitGame(){if(parent!==window)parent.postMessage('oyun:menu','*');else location.href='../index.html'}
+function start(){
+ clearTimeout(timer);cards=Array.from(symbols+symbols);for(let j=15;j;j--){let k=Math.floor(Math.random()*(j+1));[cards[j],cards[k]]=[cards[k],cards[j]]}
+ el('grid').textContent='';i=solved=turns=0;busy=false;first=null;el('moves').textContent='0 hamle';
+ cards.forEach((v,j)=>{let b=document.createElement('button');b.textContent='?';b.onclick=()=>{i=j;b.focus();flip()};el('grid').appendChild(b)});el('grid').children[0].focus()
+}
+function flip(){
+ if(solved===8)return start();
+ const b=el('grid').children[i];if(b.className||busy)return;
+ b.textContent=cards[i];b.className='open';b.style.color=colors[symbols.indexOf(cards[i])];
+ if(!first){first=b;return}
+ el('moves').textContent=++turns+' hamle';
+ if(first.textContent===b.textContent){first.className=b.className='found';first=null;if(++solved===8)el('moves').textContent='Harika! '+turns+' hamle'}
+ else{busy=true;timer=setTimeout(()=>{for(let t of [b,first]){t.className='';t.style.color='';t.textContent='?'}first=null;busy=false},850)}
+}
+el('quit').onclick=exitGame;el('again').onclick=start;
+window.addEventListener('keydown',e=>{const k=e.keyCode;e.preventDefault();if([8,27,461].includes(k))exitGame();else if([13,23,32].includes(k)){if(!e.repeat)flip()}else if([37,38,39,40].includes(k)){i=(i+16+({37:-1,38:-4,39:1,40:4}[k]))%16;el('grid').children[i].focus()}});
+start()
+</script></html>
