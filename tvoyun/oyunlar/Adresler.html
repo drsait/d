@@ -1,0 +1,73 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Adresler</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f9fbff;background:radial-gradient(ellipse at top left,#193f53,#0a1125 70%);font:3vh Arial,sans-serif;height:100vh;overflow:hidden}
+main{width:82%;margin:auto;padding-top:8vh}h1{font-size:5vh;margin:0 0 2vh}small{color:#7ff2cf;font-size:2.1vh;letter-spacing:.22em}p{font-size:2.6vh;color:#bfd4ef;margin:1.8vh 0 3vh}
+section{display:flex;margin-bottom:1vh}button,input{color:inherit;background:#20334f;border:2px solid #385271;border-radius:1.3vh;font:inherit;flex:1;padding:1.2vh;margin:.25vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0;outline:none}button{cursor:pointer}button:hover{border-color:white}button.on,input:focus{background:#79f2ce;color:#071b2b;border-color:#dcfff5;font-weight:bold}
+.wide{flex:4;text-align:left;padding-left:2vw}.danger{color:#ff95ab}.keyboard button{padding:.45vh 0}.edit{padding-top:5vh}.edit p{margin:1vh 0}.edit h1{margin:0}.edit input{padding:.7vh}.edit button{font-size:2.7vh}.keyboard{margin:0}input{width:99%;background:#101c31}label{display:block;color:#92f2dc;font-size:2.3vh}iframe{width:100%;height:87vh;border:none;background:white}main.web{width:100%;padding-top:4.5vh}main.web section{height:7vh;margin:0 0 1vh}main.web button{font-size:2.35vh;padding:.5vh}#error{color:#ffb5bb}
+</style></head><body><main></main><script>
+(function(){
+'use strict';
+const root=document.querySelector('main'),key='adresler_v1';
+let list=[],rows=[],r=0,k=0,typing=null,upper=false;
+function clean(s){
+ s=s.trim();
+ if(!s||/^[a-z][a-z0-9+.-]*:/i.test(s)&&!/^https:\/\//i.test(s)&&!/^[\w.-]+:\d+(\/|$)/.test(s))throw Error();
+ const u=new URL(/^https:\/\//i.test(s)?s:'https://'+s);
+ if(u.protocol!=='https:'||!u.hostname||u.username||u.password)throw Error();
+ return u.href
+}
+try{list=JSON.parse(localStorage.getItem(key)||'[]').filter(a=>{try{return clean(a.url)===a.url&&typeof a.name==='string'}catch(e){return false}})}catch(e){}
+function el(t,txt='',p=root){const x=document.createElement(t);x.textContent=txt;p.appendChild(x);return x}
+function reset(title,info){root.textContent='';root.className='';rows=[];r=k=0;typing=null;
+ if(title){el('small','OYUN   /   WEB');el('h1',title);el('p',info)}}
+function row(cls=''){let s=el('section');s.className=cls;let line=[];rows.push(line);
+ return (text,fn,c='')=>{let b=el('button',text,s);b.className=c;b.onclick=fn;b.onmousedown=e=>e.preventDefault();line.push(b);return b}}
+function select(i,j){
+ r=Math.max(0,Math.min(rows.length-1,i));k=Math.max(0,Math.min(rows[r].length-1,j));
+ rows.forEach(a=>a.forEach(b=>b.classList.toggle('on',b===rows[r][k])));
+ rows[r][k].scrollIntoView({block:'nearest'})
+}
+function save(a,i){try{localStorage.setItem(key,JSON.stringify(a))}catch(e){el('p','Kayıt yapılamadı.');return}list=a;menu(i)}
+function menu(i=-1){
+ reset('Adresler','Yön tuşlarıyla seç, OK ile aç. Adresler bu cihazda saklanır. Siteler için internet gerekir.');
+ row()('+  Yeni adres',()=>edit(-1));
+ if(!list.length)el('p','İlk bağlantını eklemek için OK tuşuna bas.');
+ list.forEach((a,j)=>{let add=row();add(a.name+'   ·   '+new URL(a.url).host,()=>openSite(j),'wide');add('Düzenle',()=>edit(j));add('Sil',()=>remove(j),'danger')});
+ select(i+1,0)
+}
+function remove(i){reset('Adres silinsin mi?',list[i].name);let add=row();add('Vazgeç',()=>menu(i));add('Sil',()=>save(list.filter((_,j)=>j!==i),i-1),'danger');select(0,0)}
+function edit(i){
+ reset(i<0?'Yeni adres':'Adresi düzenle','Bağlantıyı yaz veya yapıştır. Adı boş bırakırsan site adı görünür.');
+ root.className='edit';const a=list[i]||{url:'',name:''};
+ function field(label,v){el('label',label);let box=el('input');box.value=v;box.autocomplete='off';box.onfocus=()=>{typing=box};return box}
+ const link=field('HTTPS adresi',a.url),name=field('Adı',a.name);link.placeholder='ornek.com/oyun';typing=link;
+ const error=el('div');error.id='error';
+ function put(s){typing.value+=s;typing.scrollLeft=typing.scrollWidth}
+ function commit(){let url;try{url=clean(link.value)}catch(e){error.textContent='Geçerli bir HTTPS adresi gir.';return}
+ const next=list.slice(),j=i<0?next.length:i;next[j]={url,name:name.value.trim()||new URL(url).hostname};save(next,j)}
+ let add=row();add('Kaydet',commit);add('Alan değiştir',()=>{typing=typing===link?name:link;mark()});add('Sil',()=>{typing.value=typing.value.slice(0,-1)});add('Temizle',()=>typing.value='');add('Vazgeç',()=>menu(i));
+ function mark(){[link,name].forEach(b=>b.style.borderColor=b===typing?'#7ff2cf':'#385271')}
+ mark();link.onfocus=name.onfocus=function(){typing=this;mark()};
+ const letters=[];
+ for(let line of ['1234567890','qwertyuiop','asdfghjkl-','zxcvbnm./_','?&=:#%+@~!','çğıöşü(),;']){
+ let keybtn=row('keyboard');for(let ch of line){let b=keybtn(ch,()=>put(b.textContent));letters.push([b,ch])}}
+ add=row();add('ABC / abc',()=>{upper=!upper;caps()});add('Boşluk',()=>put(' '));for(let s of ['.com','.org','.net','.com.tr'])add(s,()=>put(s));
+ function caps(){letters.forEach(([b,c])=>b.textContent=upper?c.toUpperCase():c)}caps();
+ typing=link;root.put=put;root.commit=commit;select(1,0)
+}
+function openSite(i){
+ reset();root.className='web';let add=row(),a=list[i];
+ add('‹  Adreslere dön',()=>menu(i));add('Siteye geç  ·  '+new URL(a.url).host,()=>frame.focus(),'wide');add('Açılmıyorsa geri dön',()=>menu(i));
+ const frame=el('iframe');frame.title=a.name;frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-forms');frame.src=a.url;select(0,1)
+}
+window.addEventListener('keydown',e=>{
+ let n=e.keyCode||e.which;if(n===23)n=13;
+ if(typing&&e.target.tagName==='INPUT'&&n!==13&&n!==40&&n!==38)return;
+ if(typing&&e.target.tagName==='INPUT'){e.target.blur();if(n===13){root.commit();return}}
+ if(n===13){e.preventDefault();if(!e.repeat)rows[r][k].click();return}
+ if(n>=37&&n<=40){e.preventDefault();select(r+(n===40)-(n===38),k+(n===39)-(n===37));return}
+ if(typing&&!e.ctrlKey&&!e.metaKey){if(n===8){e.preventDefault();typing.value=typing.value.slice(0,-1)}else if(e.key&&e.key.length===1){e.preventDefault();root.put(e.key)}else if(n>=48&&n<=57)root.put(String.fromCharCode(n))}
+});
+menu()
+})();
+</script></body></html>
