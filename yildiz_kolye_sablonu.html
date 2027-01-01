@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10x15 cm Yıldız Kolye Fotoğraf Şablonu (15–23 mm)</title>
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #7c3aed;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 16px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      font-size: 1.45rem;
+      margin-bottom: 4px;
+    }
+    header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .upload-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .upload-btn:hover { background: var(--primary-hover); }
+    #fileInput { display: none; }
+    #statusMsg {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 18px;
+      text-align: center;
+    }
+    #statusMsg.loading { color: var(--primary); font-weight: 600; }
+    #statusMsg.error { color: #dc2626; font-weight: 600; }
+    #statusMsg.ok { color: var(--success); font-weight: 600; }
+
+    .editor-wrap {
+      margin: 14px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #editorCanvas {
+      width: 300px;
+      height: 300px;
+      background: repeating-conic-gradient(#f1f5f9 0% 25%, #e2e8f0 0% 50%) 50% / 16px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: grab;
+      touch-action: none;
+    }
+    #editorCanvas:active { cursor: grabbing; }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .control-group {
+      margin-bottom: 11px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .control-label span.val { color: var(--primary); }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: #fff;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn {
+      padding: 10px 12px;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-secondary { background: #334155; color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      grid-column: span 2;
+      padding: 8px;
+      font-size: 0.82rem;
+    }
+    .preview-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    #sheetPreview {
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 10px;
+      font-size: 0.8rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    .badge-inner { background: #ede9fe; color: var(--accent); }
+    .badge-outer { background: var(--amber-bg); color: var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>10×15 cm Yıldız Kolye Fotoğraf Şablonu</h1>
+      <p>Orijinal kaliteyi koruyarak kırpın • Dolgun &amp; yuvarlatılmış yıldız • 15–23 mm (2'şer adet, toplam 18 yıldız)</p>
+    </header>
+
+    <div class="grid">
+      <!-- Sol Panel: Editör -->
+      <div class="card">
+        <h2>1. Fotoğraf Yükle ve Hizala</h2>
+        <button type="button" class="upload-btn" onclick="document.getElementById('fileInput').click()">
+          📷 Fotoğraf Seç (JPG, PNG, iPhone HEIC)
+        </button>
+        <input type="file" id="fileInput" accept="image/*,.heic,.heif,.HEIC,.HEIF" />
+        <div id="statusMsg">Başlamak için bir fotoğraf seçin.</div>
+
+        <div class="editor-wrap">
+          <canvas id="editorCanvas" width="600" height="600"></canvas>
+          <div class="hint">Sürükleyerek ortalayın • Tekerlekle yakınlaştırın</div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Yakınlaştırma</span><span class="val" id="zoomVal">100%</span></div>
+          <input type="range" id="zoomRange" min="0.2" max="4" step="0.01" value="1" disabled />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Döndürme</span><span class="val" id="rotVal">0°</span></div>
+          <input type="range" id="rotRange" min="-180" max="180" step="1" value="0" disabled />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Yıldız Dolgunluğu (İç Oran)</span><span class="val" id="innerVal">0.58</span></div>
+          <input type="range" id="innerRange" min="0.38" max="0.72" step="0.01" value="0.58" disabled />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Köşe Yumuşaklığı</span><span class="val" id="roundVal">65%</span></div>
+          <input type="range" id="roundRange" min="0" max="100" step="1" value="65" disabled />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label"><span>Baskı Kalitesi (PNG Kayıpsız)</span></div>
+          <select id="dpiSelect">
+            <option value="300">300 DPI — Standart Fotoğraf Baskısı (1181×1772 px)</option>
+            <option value="600" selected>600 DPI — Ultra HD Maksimum Kalite (2362×3543 px)</option>
+          </select>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-success" id="downloadSheetBtn" disabled>📥 10×15 Şablon İndir</button>
+          <button type="button" class="btn btn-secondary" id="downloadSingleBtn" disabled>⭐ Tek Yıldız İndir</button>
+          <button type="button" class="btn btn-outline" id="resetBtn" disabled>↺ Konumu ve Açıyı Sıfırla</button>
+        </div>
+      </div>
+
+      <!-- Sağ Panel: Canlı 10x15 Önizleme -->
+      <div class="card">
+        <h2>2. Canlı 10×15 cm Baskı Önizlemesi</h2>
+        <div class="preview-wrap">
+          <canvas id="sheetPreview" width="1181" height="1772"></canvas>
+          <div class="legend">
+            <span class="badge badge-inner">● 17–19 mm: Muhtemel İç Fotoğraf Alanı</span>
+            <span class="badge badge-outer">★ 22 mm: Onaylanan Dış Ölçü (1.–4. Köşe)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const statusMsg = document.getElementById('statusMsg');
+    const editorCanvas = document.getElementById('editorCanvas');
+    const eCtx = editorCanvas.getContext('2d');
+    const sheetPreview = document.getElementById('sheetPreview');
+    const sCtx = sheetPreview.getContext('2d');
+
+    const zoomRange = document.getElementById('zoomRange');
+    const rotRange = document.getElementById('rotRange');
+    const innerRange = document.getElementById('innerRange');
+    const roundRange = document.getElementById('roundRange');
+    const dpiSelect = document.getElementById('dpiSelect');
+
+    const zoomVal = document.getElementById('zoomVal');
+    const rotVal = document.getElementById('rotVal');
+    const innerVal = document.getElementById('innerVal');
+    const roundVal = document.getElementById('roundVal');
+
+    const downloadSheetBtn = document.getElementById('downloadSheetBtn');
+    const downloadSingleBtn = document.getElementById('downloadSingleBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let img = null;
+    let state = {
+      x: 0,
+      y: 0,
+      zoom: 1,
+      rot: 0,
+      innerRatio: 0.58,
+      roundness: 0.65
+    };
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+
+    function setControlsEnabled(enabled) {
+      zoomRange.disabled = !enabled;
+      rotRange.disabled = !enabled;
+      innerRange.disabled = !enabled;
+      roundRange.disabled = !enabled;
+      downloadSheetBtn.disabled = !enabled;
+      downloadSingleBtn.disabled = !enabled;
+      resetBtn.disabled = !enabled;
+    }
+
+    function setStatus(text, type = '') {
+      statusMsg.textContent = text;
+      statusMsg.className = type;
+    }
+
+    // Dolgun ve köşeleri yuvarlatılmış 5 köşeli yıldız yolu
+    function traceRoundedStar(ctx, cx, cy, outerR, innerRatio, roundness) {
+      const spikes = 5;
+      const innerR = outerR * innerRatio;
+      const pts = [];
+      for (let i = 0; i < spikes * 2; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / spikes;
+        const r = i % 2 === 0 ? outerR : innerR;
+        pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+      }
+      ctx.beginPath();
+      const k = Math.max(0, Math.min(1, roundness)) * 0.42;
+      if (k <= 0.001) {
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        return;
+      }
+      for (let i = 0; i < pts.length; i++) {
+        const pPrev = pts[(i - 1 + pts.length) % pts.length];
+        const pCurr = pts[i];
+        const pNext = pts[(i + 1) % pts.length];
+        const startX = pCurr.x + (pPrev.x - pCurr.x) * k;
+        const startY = pCurr.y + (pPrev.y - pCurr.y) * k;
+        const endX = pCurr.x + (pNext.x - pCurr.x) * k;
+        const endY = pCurr.y + (pNext.y - pCurr.y) * k;
+        if (i === 0) ctx.moveTo(startX, startY);
+        else ctx.lineTo(startX, startY);
+        ctx.quadraticCurveTo(pCurr.x, pCurr.y, endX, endY);
+      }
+      ctx.closePath();
+    }
+
+    // 1. ve 4. köşe arası mesafeyi (en dış genişlik) outerR'ye çevirir
+    function widthMmToOuterR(widthMm, pxPerMm) {
+      return (widthMm * pxPerMm) / (2 * Math.sin((72 * Math.PI) / 180));
+    }
+
+    function drawPhotoInStar(ctx, cx, cy, outerR, drawOutline = false, strokeColor = '#334155', lineWidth = 2, dashed = false) {
+      ctx.save();
+      traceRoundedStar(ctx, cx, cy, outerR, state.innerRatio, state.roundness);
+      ctx.clip();
+
+      if (img) {
+        const baseScale = (outerR * 2.2) / Math.min(img.width, img.height);
+        const s = baseScale * state.zoom;
+        const offsetScale = outerR / 245;
+        ctx.translate(cx + state.x * offsetScale, cy + state.y * offsetScale);
+        ctx.rotate((state.rot * Math.PI) / 180);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, (-img.width * s) / 2, (-img.height * s) / 2, img.width * s, img.height * s);
+      } else {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(cx - outerR * 1.2, cy - outerR * 1.2, outerR * 2.4, outerR * 2.4);
+      }
+      ctx.restore();
+
+      if (drawOutline) {
+        ctx.save();
+        traceRoundedStar(ctx, cx, cy, outerR, state.innerRatio, state.roundness);
+        if (dashed) ctx.setLineDash([lineWidth * 2.2, lineWidth * 1.6]);
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawEditor() {
+      const w = editorCanvas.width;
+      const h = editorCanvas.height;
+      eCtx.clearRect(0, 0, w, h);
+
+      const outerR = 245;
+      // Arka plan soluk önizleme
+      if (img) {
+        eCtx.save();
+        eCtx.globalAlpha = 0.25;
+        const baseScale = (outerR * 2.2) / Math.min(img.width, img.height);
+        const s = baseScale * state.zoom;
+        eCtx.translate(w / 2 + state.x, h / 2 + state.y);
+        eCtx.rotate((state.rot * Math.PI) / 180);
+        eCtx.drawImage(img, (-img.width * s) / 2, (-img.height * s) / 2, img.width * s, img.height * s);
+        eCtx.restore();
+      }
+
+      drawPhotoInStar(eCtx, w / 2, h / 2, outerR, true, '#2563eb', 4, true);
+    }
+
+    function renderSheet(canvas, dpi) {
+      const pxPerMm = dpi / 25.4;
+      canvas.width = Math.round(100 * pxPerMm);
+      canvas.height = Math.round(150 * pxPerMm);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Başlık
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${Math.round(4.1 * pxPerMm)}px system-ui, sans-serif`;
+      ctx.fillText('10x15 cm YILDIZ KOLYE ŞABLONU', canvas.width / 2, 8.5 * pxPerMm);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = `${Math.round(2.45 * pxPerMm)}px system-ui, sans-serif`;
+      ctx.fillText('15–23 mm arası her boyuttan 2'şer adet (1. ve 4. köşe arası dış genişlik)', canvas.width / 2, 12.8 * pxPerMm);
+
+      // 15 mm - 23 mm (toplam 9 boyut x 2 adet = 18 yıldız)
+      const sizes = [15, 16, 17, 18, 19, 20, 21, 22, 23];
+      const rows = [
+        [15, 16],
+        [17, 18],
+        [19, 20],
+        [21, 22],
+        [23]
+      ];
+
+      let yCursor = 28 * pxPerMm;
+      const rowGap = 22.8 * pxPerMm;
+
+      rows.forEach((rowSizes) => {
+        if (rowSizes.length === 2) {
+          const colsX = [16.5 * pxPerMm, 38.5 * pxPerMm, 61.5 * pxPerMm, 83.5 * pxPerMm];
+          rowSizes.forEach((mm, idx) => {
+            const outerR = widthMmToOuterR(mm, pxPerMm);
+            const isInner = mm >= 17 && mm <= 19;
+            const isOuter = mm === 22;
+            const color = isOuter ? '#d97706' : (isInner ? '#7c3aed' : '#475569');
+            const x1 = colsX[idx * 2];
+            const x2 = colsX[idx * 2 + 1];
+
+            drawPhotoInStar(ctx, x1, yCursor, outerR, true, color, Math.max(1, 0.22 * pxPerMm), true);
+            drawPhotoInStar(ctx, x2, yCursor, outerR, true, color, Math.max(1, 0.22 * pxPerMm), true);
+
+            ctx.fillStyle = color;
+            ctx.font = `bold ${Math.round(2.55 * pxPerMm)}px system-ui, sans-serif`;
+            const label = isOuter ? `${mm} mm ★ Dış Ölçü` : (isInner ? `${mm} mm (İç Adayı)` : `${mm} mm`);
+            ctx.fillText(label, (x1 + x2) / 2, yCursor + outerR + 3.8 * pxPerMm);
+          });
+        } else {
+          const mm = rowSizes[0];
+          const outerR = widthMmToOuterR(mm, pxPerMm);
+          const x1 = 38.5 * pxPerMm;
+          const x2 = 61.5 * pxPerMm;
+          drawPhotoInStar(ctx, x1, yCursor, outerR, true, '#475569', Math.max(1, 0.22 * pxPerMm), true);
+          drawPhotoInStar(ctx, x2, yCursor, outerR, true, '#475569', Math.max(1, 0.22 * pxPerMm), true);
+          ctx.fillStyle = '#475569';
+          ctx.font = `bold ${Math.round(2.55 * pxPerMm)}px system-ui, sans-serif`;
+          ctx.fillText(`${mm} mm`, (x1 + x2) / 2, yCursor + outerR + 3.8 * pxPerMm);
+        }
+        yCursor += rowGap;
+      });
+
+      // 10 mm (1 cm) fiziksel kontrol cetveli
+      const rulerY = 136 * pxPerMm;
+      const rulerStartX = 45 * pxPerMm;
+      const rulerLen = 10 * pxPerMm;
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1, 0.35 * pxPerMm);
+      ctx.beginPath();
+      ctx.moveTo(rulerStartX, rulerY);
+      ctx.lineTo(rulerStartX + rulerLen, rulerY);
+      for (let i = 0; i <= 10; i++) {
+        const tx = rulerStartX + i * pxPerMm;
+        const th = (i === 0 || i === 10) ? 3.2 * pxPerMm : (i === 5 ? 2.4 * pxPerMm : 1.5 * pxPerMm);
+        ctx.moveTo(tx, rulerY);
+        ctx.lineTo(tx, rulerY - th);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `bold ${Math.round(2.4 * pxPerMm)}px system-ui, sans-serif`;
+      ctx.fillText('Ölçek Kontrol Cetveli: 10 mm (1 cm)', canvas.width / 2, rulerY + 3.6 * pxPerMm);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = `${Math.round(2.2 * pxPerMm)}px system-ui, sans-serif`;
+      ctx.fillText('10x15 cm fotoğraf kağıdına birebir (%100 ölçek / "Sığdır" kapalı) basınız.', canvas.width / 2, 144.8 * pxPerMm);
+    }
+
+    function updateAll() {
+      zoomVal.textContent = Math.round(state.zoom * 100) + '%';
+      rotVal.textContent = state.rot + '°';
+      innerVal.textContent = state.innerRatio.toFixed(2);
+      roundVal.textContent = Math.round(state.roundness * 100) + '%';
+      drawEditor();
+      renderSheet(sheetPreview, 300);
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      setStatus('Fotoğraf yükleniyor...', 'loading');
+      let targetBlob = file;
+      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+
+      const tryLoad = (blob) => new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+        image.src = url;
+      });
+
+      try {
+        img = await tryLoad(targetBlob);
+      } catch (e) {
+        if (isHeic && typeof heic2any !== 'undefined') {
+          setStatus('iPhone HEIC formatı yüksek kalitede PNG'ye dönüştürülüyor...', 'loading');
+          try {
+            const converted = await heic2any({ blob: file, toType: 'image/png', quality: 1 });
+            targetBlob = Array.isArray(converted) ? converted[0] : converted;
+            img = await tryLoad(targetBlob);
+          } catch (err) {
+            setStatus('HEIC dönüştürülemedi. Lütfen JPG veya PNG deneyin.', 'error');
+            return;
+          }
+        } else {
+          setStatus('Fotoğraf okunamadı. Geçerli bir görsel seçin.', 'error');
+          return;
+        }
+      }
+
+      state.x = 0; state.y = 0; state.zoom = 1; state.rot = 0;
+      zoomRange.value = 1; rotRange.value = 0;
+      setControlsEnabled(true);
+      setStatus(`Yüklendi: ${img.width}×${img.height} px (Orijinal Çözünürlük)`, 'ok');
+      updateAll();
+    }
+
+    fileInput.addEventListener('change', (e) => loadFile(e.target.files[0]));
+    zoomRange.addEventListener('input', (e) => { state.zoom = parseFloat(e.target.value); updateAll(); });
+    rotRange.addEventListener('input', (e) => { state.rot = parseInt(e.target.value, 10); updateAll(); });
+    innerRange.addEventListener('input', (e) => { state.innerRatio = parseFloat(e.target.value); updateAll(); });
+    roundRange.addEventListener('input', (e) => { state.roundness = parseInt(e.target.value, 10) / 100; updateAll(); });
+    resetBtn.addEventListener('click', () => {
+      state.x = 0; state.y = 0; state.zoom = 1; state.rot = 0;
+      zoomRange.value = 1; rotRange.value = 0;
+      updateAll();
+    });
+
+    // Sürükle / Bırak
+    editorCanvas.addEventListener('pointerdown', (e) => {
+      if (!img) return;
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      editorCanvas.setPointerCapture(e.pointerId);
+    });
+    editorCanvas.addEventListener('pointermove', (e) => {
+      if (!isDragging || !img) return;
+      const rect = editorCanvas.getBoundingClientRect();
+      const scale = editorCanvas.width / rect.width;
+      state.x += (e.clientX - lastX) * scale;
+      state.y += (e.clientY - lastY) * scale;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      updateAll();
+    });
+    editorCanvas.addEventListener('pointerup', () => { isDragging = false; });
+    editorCanvas.addEventListener('wheel', (e) => {
+      if (!img) return;
+      e.preventDefault();
+      state.zoom = Math.max(0.2, Math.min(4, state.zoom - e.deltaY * 0.001));
+      zoomRange.value = state.zoom.toFixed(2);
+      updateAll();
+    }, { passive: false });
+
+    function downloadCanvas(canvas, filename) {
+      canvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    }
+
+    downloadSheetBtn.addEventListener('click', () => {
+      const dpi = parseInt(dpiSelect.value, 10);
+      setStatus(`${dpi} DPI kayıpsız PNG şablon hazırlanıyor...`, 'loading');
+      setTimeout(() => {
+        const off = document.createElement('canvas');
+        renderSheet(off, dpi);
+        downloadCanvas(off, `yildiz_kolye_10x15_${dpi}dpi.png`);
+        setStatus(`İndirildi: yildiz_kolye_10x15_${dpi}dpi.png`, 'ok');
+      }, 30);
+    });
+
+    downloadSingleBtn.addEventListener('click', () => {
+      const off = document.createElement('canvas');
+      off.width = 1200;
+      off.height = 1200;
+      const ctx = off.getContext('2d');
+      drawPhotoInStar(ctx, 600, 600, 520, true, '#334155', 4, true);
+      downloadCanvas(off, 'yildiz_kolye_tek_foto.png');
+    });
+
+    // İlk çizim
+    updateAll();
+  </script>
+</body>
+</html>
