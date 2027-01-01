@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amiral Battı Online | P2P Deniz Savaşı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS (Sunucusuz WebRTC Bağlantısı) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Temel Tema ve Radar Estetiği */
+        :root {
+            --bg-deep: #060d18;
+            --bg-panel: rgba(13, 25, 43, 0.85);
+            --border-glow: rgba(56, 189, 248, 0.25);
+            --radar-cyan: #38bdf8;
+            --radar-emerald: #10b981;
+            --hit-red: #ef4444;
+            --sunk-dark: #991b1b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-deep);
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(14, 165, 233, 0.12) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
+                linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-radar {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glass-panel {
+            background: var(--bg-panel);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glow);
+            box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        /* 10x10 Oyun Izgarası (Başlıklar dahil 11x11) */
+        .board-grid {
+            display: grid;
+            grid-template-columns: 24px repeat(10, minmax(0, 1fr));
+            grid-template-rows: 24px repeat(10, minmax(0, 1fr));
+            gap: 3px;
+            width: 100%;
+            max-width: 440px;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+        }
+
+        .coord-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .cell {
+            position: relative;
+            background: rgba(15, 33, 58, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.16);
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .cell:hover:not(.disabled) {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.65);
+            transform: scale(1.04);
+            z-index: 2;
+        }
+
+        .cell.disabled {
+            cursor: default;
+        }
+
+        /* Gemi Hücresi */
+        .cell.ship {
+            background: linear-gradient(135deg, #334155 0%, #475569 100%);
+            border-color: #94a3b8;
+            box-shadow: inset 0 0 8px rgba(15, 23, 42, 0.7);
+        }
+
+        /* Yerleştirme Önizleme */
+        .cell.preview-valid {
+            background: rgba(16, 185, 129, 0.45) !important;
+            border-color: #34d399 !important;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+
+        .cell.preview-invalid {
+            background: rgba(239, 68, 68, 0.45) !important;
+            border-color: #f87171 !important;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Iska (Su Dalgası) */
+        .cell.miss {
+            background: rgba(30, 58, 138, 0.35);
+            border-color: rgba(147, 197, 253, 0.35);
+        }
+        .cell.miss::after {
+            content: '';
+            width: 36%;
+            height: 36%;
+            border-radius: 50%;
+            background: #93c5fd;
+            box-shadow: 0 0 8px rgba(147, 197, 253, 0.8);
+            animation: splashPop 0.35s ease-out;
+        }
+
+        /* İsabet (Patlama) */
+        .cell.hit {
+            background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%);
+            border-color: #fca5a5;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+            animation: hitShake 0.35s ease-in-out;
+        }
+        .cell.hit::after {
+            content: '✕';
+            color: #fff;
+            font-weight: 800;
+            font-size: 0.9rem;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+        }
+
+        /* Batırıldı */
+        .cell.sunk {
+            background: radial-gradient(circle, #7f1d1d 0%, #450a0a 100%);
+            border-color: #ef4444;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8), 0 0 8px rgba(239, 68, 68, 0.4);
+        }
+        .cell.sunk::after {
+            content: '☠';
+            color: #fecaca;
+            font-size: 0.85rem;
+        }
+
+        /* Radar Dalgası Animasyonu */
+        @keyframes radarPulse {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .radar-pulse {
+            animation: radarPulse 2s infinite ease-in-out;
+        }
+
+        @keyframes splashPop {
+            0% { transform: scale(0.2); opacity: 0; }
+            60% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes hitShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px) rotate(-2deg); }
+            50% { transform: translateX(3px) rotate(2deg); }
+            75% { transform: translateX(-2px); }
+        }
+
+        /* Özel Kaydırma Çubuğu */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
+        }
+
+        /* Aktif Tahta Vurgusu */
+        .board-active-turn {
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.6), 0 0 25px rgba(16, 185, 129, 0.2);
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Üst Bilgi Çubuğu (Header) -->
+    <header class="w-full border-b border-sky-500/20 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <!-- Logo & Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-sky-500/25 border border-sky-300/30">
+                    <!-- Radar/Gemi İkonu (SVG) -->
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" stroke-opacity="0.4"></circle>
+                        <circle cx="12" cy="12" r="5" stroke-opacity="0.7"></circle>
+                        <path stroke-linecap="round" d="M12 12l5-5M12 3v2m0 14v2M3 12h2m14 0h2"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-none">AMİRAL BATTI</h1>
+                    <p class="text-[11px] font-mono-radar text-sky-400 tracking-wider mt-0.5">ONLINE P2P RADAR</p>
+                </div>
+            </div>
+
+            <!-- Sağ Kontroller: Bağlantı Durumu & Ses -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="connection-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-medium text-slate-300">
+                    <span id="connection-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span id="connection-text">Bağlı Değil</span>
+                </div>
+
+                <button id="btn-sound" onclick="toggleSound()" title="Sesi Aç / Kapat" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-400 transition">
+                    <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"></path>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bildirim (Toast) Alanı -->
+    <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+        <!-- ==================== 1. LOBİ EKRANI ==================== -->
+        <section id="screen-lobby" class="w-full max-w-5xl mx-auto">
+            <div class="text-center mb-8">
+                <span class="inline-block px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 text-xs font-mono-radar mb-3">
+                    TEK OYUNCU &amp; SUNUCUSUZ WEBRTC
+                </span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">
+                    Filonu Hazırla, Rakibini Batır
+                </h2>
+                <p class="text-slate-400 text-sm sm:text-base max-w-xl mx-auto">
+                    Yapay zekaya karşı tek başına oyna veya oda kurup davet linkini arkadaşına göndererek online deniz savaşına başla.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <!-- Tek Oyuncu (Yapay Zeka) Kartı -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between border-purple-500/30">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 mb-4">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-1">Tek Oyuncu (AI)</h3>
+                        <p class="text-sm text-slate-400 mb-4">Bilgisayara karşı hemen oyna. Zorluk seviyesini seç ve filonu konuşlandır.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-xs font-medium text-slate-400 mb-1.5">Zorluk Seviyesi</div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" id="diff-easy" onclick="selectDifficulty('easy')" class="py-2 rounded-lg text-xs font-bold border transition bg-slate-900/80 border-slate-700 text-slate-400 hover:text-white">
+                                    Kolay
+                                </button>
+                                <button type="button" id="diff-medium" onclick="selectDifficulty('medium')" class="py-2 rounded-lg text-xs font-bold border transition bg-purple-500/25 border-purple-400 text-purple-200">
+                                    Orta
+                                </button>
+                                <button type="button" id="diff-hard" onclick="selectDifficulty('hard')" class="py-2 rounded-lg text-xs font-bold border transition bg-slate-900/80 border-slate-700 text-slate-400 hover:text-white">
+                                    Zor
+                                </button>
+                            </div>
+                        </div>
+                        <button onclick="startSinglePlayer()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white font-bold shadow-lg shadow-purple-500/25 transition active:scale-[0.98]">
+                            🤖 Savaşa Başla
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Oda Kur Kartı -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-4">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-1">Yeni Oda Kur</h3>
+                        <p class="text-sm text-slate-400 mb-5">6 haneli oda kodu ve paylaşılabilir link oluştur. İlk hamle hakkı oda kuranındır.</p>
+                    </div>
+
+                    <!-- Oda Kurma Butonu -->
+                    <div id="host-initial">
+                        <button id="btn-create-room" onclick="createRoom()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold shadow-lg shadow-sky-500/25 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                            <span>Oda Oluştur</span>
+                        </button>
+                    </div>
+
+                    <!-- Oda Oluşturulduktan Sonra -->
+                    <div id="host-waiting" class="hidden space-y-3">
+                        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-sky-500/30 text-center">
+                            <div class="text-[11px] uppercase tracking-widest text-slate-400 mb-1">Oda Kodu</div>
+                            <div id="display-room-code" class="text-3xl font-mono-radar font-bold text-sky-400 tracking-[0.25em]">------</div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="copyRoomCode()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition flex items-center justify-center gap-1.5">
+                                <span>📋 Kodu Kopyala</span>
+                            </button>
+                            <button onclick="copyRoomLink()" class="py-2.5 px-3 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-xs font-semibold text-sky-300 transition flex items-center justify-center gap-1.5">
+                                <span>🔗 Linki Kopyala</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-center gap-2 pt-2 text-xs text-amber-400 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                            <span>Rakip bağlantısı bekleniyor...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Odaya Katıl Kartı -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-1">Odaya Katıl</h3>
+                        <p class="text-sm text-slate-400 mb-5">Arkadaşından aldığın 6 haneli oda kodunu girerek doğrudan savaşa bağlan.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label for="input-room-code" class="block text-xs font-medium text-slate-400 mb-1.5">Oda Kodu</label>
+                            <input id="input-room-code" type="text" maxlength="6" placeholder="ÖRN: A7B9X2"
+                                class="w-full px-4 py-3 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 outline-none text-center text-xl font-mono-radar font-bold tracking-[0.2em] text-white uppercase placeholder:text-slate-600 transition">
+                        </div>
+                        <button id="btn-join-room" onclick="joinRoom()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold shadow-lg shadow-emerald-500/25 transition active:scale-[0.98]">
+                            Odaya Bağlan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. GEMİ YERLEŞTİRME EKRANI ==================== -->
+        <section id="screen-setup" class="hidden w-full">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-2xl font-extrabold text-white">Filonu Konuşlandır</h2>
+                    <p class="text-sm text-slate-400">Gemileri seç ve haritaya yerleştir. Döndürmek için <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-xs font-mono-radar text-sky-300">R</kbd> tuşuna bas.</p>
+                </div>
+                <div id="opponent-ready-badge" class="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs font-semibold text-slate-400 flex items-center gap-2 self-start sm:self-auto">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>Rakip gemilerini yerleştiriyor...</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Sol Panel: Gemi Listesi ve Kontroller -->
+                <div class="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-slate-200">Donanma (5 Gemi)</span>
+                        <button id="btn-rotate" onclick="toggleOrientation()" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
+                            <span>↻ Yön:</span>
+                            <span id="orientation-label">Yatay</span>
+                        </button>
+                    </div>
+
+                    <!-- Gemi Seçim Listesi -->
+                    <div id="ship-list" class="space-y-2">
+                        <!-- JS ile doldurulacak -->
+                    </div>
+
+                    <!-- Yardımcı Butonlar -->
+                    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+                        <button onclick="randomizeShips()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition">
+                            🎲 Rastgele Yerleştir
+                        </button>
+                        <button onclick="clearBoard()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-red-950/60 border border-slate-600 hover:border-red-500/40 text-xs font-semibold text-slate-200 hover:text-red-300 transition">
+                            🗑 Temizle
+                        </button>
+                    </div>
+
+                    <!-- Hazırım Butonu -->
+                    <button id="btn-ready" onclick="confirmReady()" disabled
+                        class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-sm tracking-wide shadow-lg shadow-emerald-500/20 disabled:shadow-none transition">
+                        HAZIRIM! SAVAŞI BAŞLAT
+                    </button>
+                </div>
+
+                <!-- Sağ Panel: 10x10 Yerleştirme Tahtası -->
+                <div class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col items-center">
+                    <div id="setup-board" class="board-grid"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. SAVAŞ EKRANI ==================== -->
+        <section id="screen-battle" class="hidden w-full space-y-5">
+            <!-- Üst Sıra & Skor Göstergesi -->
+            <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Senin Kalan Gemilerin -->
+                <div class="flex items-center gap-3">
+                    <div class="text-right sm:text-left">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Senin Filon</div>
+                        <div class="text-lg font-mono-radar font-bold text-sky-400">
+                            <span id="my-ships-left">5</span> / 5 Gemi
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sıra Göstergesi -->
+                <div id="turn-banner" class="px-6 py-2.5 rounded-xl font-extrabold text-sm sm:text-base tracking-wide text-center transition-all duration-300">
+                    SIRA SENDE — ATEŞ ET!
+                </div>
+
+                <!-- Rakibin Kalan Gemileri -->
+                <div class="flex items-center gap-3">
+                    <div class="text-left sm:text-right">
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Düşman Filosu</div>
+                        <div class="text-lg font-mono-radar font-bold text-rose-400">
+                            <span id="enemy-ships-left">5</span> / 5 Gemi
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- İki Tahta Yan Yana (Mobilde Alt Alta) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Düşman Suları (Atış Yapılan Tahta - Mobilde üstte olması oynanışı kolaylaştırır) -->
+                <div id="enemy-board-panel" class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col items-center order-1 lg:order-2 transition-all">
+                    <div class="w-full flex items-center justify-between mb-3 px-1">
+                        <h3 class="text-sm sm:text-base font-bold text-rose-400 flex items-center gap-2">
+                            <span>🎯 DÜŞMAN SULARI</span>
+                        </h3>
+                        <span class="text-[11px] font-mono-radar text-slate-400">ATIŞ ALANI</span>
+                    </div>
+                    <div id="enemy-board" class="board-grid"></div>
+                </div>
+
+                <!-- Senin Filon -->
+                <div id="my-board-panel" class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col items-center order-2 lg:order-1 transition-all">
+                    <div class="w-full flex items-center justify-between mb-3 px-1">
+                        <h3 class="text-sm sm:text-base font-bold text-sky-400 flex items-center gap-2">
+                            <span>⚓ SENİN FİLON</span>
+                        </h3>
+                        <span class="text-[11px] font-mono-radar text-slate-400">SAVUNMA</span>
+                    </div>
+                    <div id="my-board" class="board-grid"></div>
+                </div>
+            </div>
+
+            <!-- Savaş Günlüğü (Log) -->
+            <div class="glass-panel rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h4 class="text-xs font-mono-radar uppercase tracking-wider text-slate-400 font-bold">📡 Savaş Günlüğü</h4>
+                    <span class="text-[11px] text-slate-500">Canlı Radar Akışı</span>
+                </div>
+                <div id="battle-log" class="h-28 overflow-y-auto custom-scroll space-y-1.5 text-xs sm:text-sm pr-1">
+                    <!-- JS ile loglar eklenecek -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODALLAR ==================== -->
+    <!-- Oyun Sonu Modalı -->
+    <div id="modal-gameover" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-7 text-center border-2 border-sky-500/30 shadow-2xl">
+            <div id="gameover-icon" class="text-6xl mb-3">🏆</div>
+            <h2 id="gameover-title" class="text-3xl font-extrabold text-white mb-2">ZAFER!</h2>
+            <p id="gameover-desc" class="text-slate-300 text-sm mb-6">Düşman filosunun tamamını batırdın ve denizlerin hakimi oldun!</p>
+
+            <div id="rematch-status" class="hidden mb-4 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-semibold">
+                Rakibin tekrar oynama onayı bekleniyor...
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-rematch" onclick="requestRematch()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold transition">
+                    🔄 Tekrar Oyna
+                </button>
+                <button onclick="returnToLobby()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold transition">
+                    Lobiye Dön
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bağlantı Koptu Modalı -->
+    <div id="modal-disconnect" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-3xl max-w-sm w-full p-6 text-center border border-rose-500/40">
+            <div class="text-5xl mb-3">📡</div>
+            <h3 class="text-xl font-bold text-white mb-2">Rakip Ayrıldı</h3>
+            <p class="text-slate-400 text-sm mb-5">Rakip ile P2P bağlantısı kesildi. Yeni bir oda kurabilir veya başka bir odaya katılabilirsin.</p>
+            <button onclick="returnToLobby()" class="w-full py-3 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold transition">
+                Lobiye Dön
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. SABİTLER VE OYUN DURUMU (STATE)
+           ===================================================================== */
+        const PEER_PREFIX = 'amiral-batti-tr-';
+        const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+        const SHIPS_CONFIG = [
+            { id: 'carrier',    name: 'Uçak Gemisi',  size: 5 },
+            { id: 'battleship', name: 'Savaş Gemisi', size: 4 },
+            { id: 'cruiser',    name: 'Kruvazör',     size: 3 },
+            { id: 'submarine',  name: 'Denizaltı',    size: 3 },
+            { id: 'destroyer',  name: 'Muhrip',       size: 2 }
+        ];
+
+        const state = {
+            mode: 'online',    // 'online' | 'ai'
+            aiDifficulty: 'medium', // 'easy' | 'medium' | 'hard'
+            peer: null,
+            conn: null,
+            roomCode: '',
+            isHost: false,
+            phase: 'lobby', // 'lobby' | 'setup' | 'battle' | 'gameover'
+
+            // Yerleştirme durumu
+            myBoard: [],       // 10x10: null | { shipId, hit: false }
+            placedShips: {},   // { shipId: { id, name, size, cells: [{r,c}], sunk: false } }
+            selectedShipId: 'carrier',
+            orientation: 'H',  // 'H' (Yatay) | 'V' (Dikey)
+            myReady: false,
+            enemyReady: false,
+
+            // Yapay Zeka (Bot) durumu
+            aiBoard: [],       // 10x10: null | { shipId, hit: false }
+            aiShips: {},       // { shipId: { id, name, size, cells: [{r,c}], sunk: false } }
+            aiShotsTaken: [],  // 10x10: boolean
+            aiTargetQueue: [], // Orta/Zor mod için hedef hücreler
+            aiHitStack: [],    // Zor mod için batırılmamış isabetler
+            aiTimeout: null,
+
+            // Savaş durumu
+            myTurn: false,
+            enemyShots: [],    // 10x10: null | 'miss' | 'hit' | 'sunk'
+            myShipsLeft: 5,
+            enemyShipsLeft: 5,
+            waitingShotResult: false,
+
+            // Tekrar oyna
+            myRematch: false,
+            enemyRematch: false,
+
+            // Ses
+            soundEnabled: true
+        };
+// ... existing code ... -->
+        /* =====================================================================
+           4. PEERJS (WEBRTC) VE TEK OYUNCU BAŞLATMA
+           ===================================================================== */
+        const DIFFICULTY_LABELS = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
+
+        function selectDifficulty(level) {
+            state.aiDifficulty = level;
+            ['easy', 'medium', 'hard'].forEach(d => {
+                const btn = document.getElementById(`diff-${d}`);
+                if (d === level) {
+                    btn.className = 'py-2 rounded-lg text-xs font-bold border transition bg-purple-500/25 border-purple-400 text-purple-200';
+                } else {
+                    btn.className = 'py-2 rounded-lg text-xs font-bold border transition bg-slate-900/80 border-slate-700 text-slate-400 hover:text-white';
+                }
+            });
+            playTone(440, 'sine', 0.05, 0.05);
+        }
+
+        function startSinglePlayer() {
+            initAudio();
+            state.mode = 'ai';
+            state.isHost = true; // Tek oyuncuda ilk hamle oyuncunundur
+            setConnectionStatus(`Tek Oyuncu (${DIFFICULTY_LABELS[state.aiDifficulty]})`, 'bg-purple-400');
+            showToast(`Yapay Zeka (${DIFFICULTY_LABELS[state.aiDifficulty]}) ile oyun başladı!`, 'info');
+            playTone(520, 'sine', 0.15, 0.1);
+            startSetupPhase();
+        }
+
+        function createRoom() {
+            initAudio();
+            state.mode = 'online';
+            const btn = document.getElementById('btn-create-room');
+// ... existing code ... -->
+        function joinRoom() {
+            initAudio();
+            state.mode = 'online';
+            const input = document.getElementById('input-room-code');
+// ... existing code ... -->
+            const oppBadge = document.getElementById('opponent-ready-badge');
+            if (state.mode === 'ai') {
+                oppBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-purple-400"></span><span>🤖 Yapay Zeka (${DIFFICULTY_LABELS[state.aiDifficulty]}) hazır!</span>`;
+                oppBadge.className = 'px-3.5 py-2 rounded-xl bg-purple-950/60 border border-purple-500/40 text-xs font-semibold text-purple-300 flex items-center gap-2 self-start sm:self-auto';
+            } else {
+                oppBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Rakip gemilerini yerleştiriyor...</span>';
+                oppBadge.className = 'px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs font-semibold text-slate-400 flex items-center gap-2 self-start sm:self-auto';
+            }
+
+            document.getElementById('orientation-label').textContent = 'Yatay';
+// ... existing code ... -->
+        function confirmReady() {
+            if (Object.keys(state.placedShips).length !== SHIPS_CONFIG.length) return;
+            state.myReady = true;
+
+            const readyBtn = document.getElementById('btn-ready');
+            readyBtn.disabled = true;
+
+            renderShipList();
+            updateSetupBoardVisuals();
+            playTone(620, 'triangle', 0.15, 0.1);
+
+            if (state.mode === 'ai') {
+                placeAIShips();
+                state.enemyReady = true;
+                checkStartBattle();
+            } else {
+                readyBtn.textContent = 'HAZIRSIN — RAKİP BEKLENİYOR...';
+                sendMsg({ type: 'ready' });
+                checkStartBattle();
+            }
+        }
+// ... existing code ... -->
+        function handleEnemyBoardClick(r, c) {
+            if (state.phase !== 'battle' || !state.myTurn || state.waitingShotResult) return;
+            if (state.enemyShots[r][c]) return; // Zaten ateş edilmiş
+
+            state.waitingShotResult = true;
+            renderEnemyBattleBoard();
+
+            if (state.mode === 'ai') {
+                evaluatePlayerShotOnAI(r, c);
+            } else {
+                sendMsg({ type: 'shot', r, c });
+            }
+        }
+
+        /* =====================================================================
+           6.5. YAPAY ZEKA (BOT) MANTIK MOTORU
+           ===================================================================== */
+        function placeAIShips() {
+            state.aiBoard = createEmptyGrid();
+            state.aiShips = {};
+            state.aiShotsTaken = Array.from({ length: 10 }, () => Array(10).fill(false));
+            state.aiTargetQueue = [];
+            state.aiHitStack = [];
+
+            for (const ship of SHIPS_CONFIG) {
+                let placed = false;
+                let attempts = 0;
+                while (!placed && attempts < 300) {
+                    attempts++;
+                    const orient = Math.random() < 0.5 ? 'H' : 'V';
+                    const r = Math.floor(Math.random() * 10);
+                    const c = Math.floor(Math.random() * 10);
+                    const cells = getShipCells(r, c, ship.size, orient);
+
+                    const valid = cells.every(pos =>
+                        pos.r >= 0 && pos.r < 10 && pos.c >= 0 && pos.c < 10 && !state.aiBoard[pos.r][pos.c]
+                    );
+
+                    if (valid) {
+                        cells.forEach(pos => {
+                            state.aiBoard[pos.r][pos.c] = { shipId: ship.id, hit: false };
+                        });
+                        state.aiShips[ship.id] = {
+                            id: ship.id,
+                            name: ship.name,
+                            size: ship.size,
+                            cells,
+                            sunk: false
+                        };
+                        placed = true;
+                    }
+                }
+            }
+        }
+
+        function evaluatePlayerShotOnAI(r, c) {
+            const cell = state.aiBoard[r][c];
+            let hit = false;
+            let sunk = false;
+            let shipName = '';
+            let shipCells = null;
+            let gameOver = false;
+
+            if (cell && typeof cell === 'object') {
+                hit = true;
+                cell.hit = true;
+                const ship = state.aiShips[cell.shipId];
+                const allHit = ship.cells.every(pos => state.aiBoard[pos.r][pos.c].hit);
+                if (allHit) {
+                    sunk = true;
+                    ship.sunk = true;
+                    shipName = ship.name;
+                    shipCells = ship.cells;
+                    const remaining = Object.values(state.aiShips).filter(s => !s.sunk).length;
+                    if (remaining === 0) gameOver = true;
+                }
+            }
+
+            handleShotResult({ r, c, hit, sunk, shipName, shipCells, gameOver });
+
+            if (!gameOver) {
+                scheduleAITurn();
+            }
+        }
+
+        function scheduleAITurn() {
+            if (state.aiTimeout) clearTimeout(state.aiTimeout);
+            const delay = 500 + Math.floor(Math.random() * 250);
+            state.aiTimeout = setTimeout(() => {
+                if (state.phase === 'battle' && state.mode === 'ai' && !state.myTurn) {
+                    executeAITurn();
+                }
+            }, delay);
+        }
+
+        function getValidNeighbors(r, c) {
+            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+            return dirs
+                .map(([dr, dc]) => ({ r: r + dr, c: c + dc }))
+                .filter(p => p.r >= 0 && p.r < 10 && p.c >= 0 && p.c < 10 && !state.aiShotsTaken[p.r][p.c]);
+        }
+
+        function pickAITarget() {
+            // 1. Zor Mod: Batırılmamış 2+ isabet varsa eksen (yatay/dikey) takibi yap
+            if (state.aiDifficulty === 'hard' && state.aiHitStack.length >= 2) {
+                const sameRow = state.aiHitStack.every(p => p.r === state.aiHitStack[0].r);
+                const sameCol = state.aiHitStack.every(p => p.c === state.aiHitStack[0].c);
+
+                if (sameRow) {
+                    const row = state.aiHitStack[0].r;
+                    const cols = state.aiHitStack.map(p => p.c).sort((a, b) => a - b);
+                    const candidates = [
+                        { r: row, c: cols[0] - 1 },
+                        { r: row, c: cols[cols.length - 1] + 1 }
+                    ].filter(p => p.c >= 0 && p.c < 10 && !state.aiShotsTaken[p.r][p.c]);
+                    if (candidates.length > 0) return candidates[Math.floor(Math.random() * candidates.length)];
+                } else if (sameCol) {
+                    const col = state.aiHitStack[0].c;
+                    const rows = state.aiHitStack.map(p => p.r).sort((a, b) => a - b);
+                    const candidates = [
+                        { r: rows[0] - 1, c: col },
+                        { r: rows[rows.length - 1] + 1, c: col }
+                    ].filter(p => p.r >= 0 && p.r < 10 && !state.aiShotsTaken[p.r][p.c]);
+                    if (candidates.length > 0) return candidates[Math.floor(Math.random() * candidates.length)];
+                }
+            }
+
+            // 2. Orta & Zor Mod: Hedef kuyruğundan (komşu karelerden) seç
+            if (state.aiDifficulty !== 'easy') {
+                while (state.aiTargetQueue.length > 0) {
+                    const next = state.aiTargetQueue.shift();
+                    if (!state.aiShotsTaken[next.r][next.c]) {
+                        return next;
+                    }
+                }
+            }
+
+            // 3. Arama Aşaması
+            const available = [];
+            const parityAvailable = [];
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    if (!state.aiShotsTaken[r][c]) {
+                        available.push({ r, c });
+                        if ((r + c) % 2 === 0) parityAvailable.push({ r, c });
+                    }
+                }
+            }
+
+            // Zor modda dama tahtası (parity) araması kullan
+            const pool = (state.aiDifficulty === 'hard' && parityAvailable.length > 0) ? parityAvailable : available;
+            return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        function executeAITurn() {
+            const target = pickAITarget();
+            if (!target) return;
+
+            state.aiShotsTaken[target.r][target.c] = true;
+            const res = handleIncomingShot(target.r, target.c);
+
+            // Orta ve Zor mod için isabet/batırma sonrası hafızayı güncelle
+            if (state.aiDifficulty !== 'easy' && res.hit) {
+                state.aiHitStack.push({ r: target.r, c: target.c });
+
+                if (res.sunk && res.shipCells) {
+                    // Batırılan geminin hücrelerini yığından çıkar
+                    state.aiHitStack = state.aiHitStack.filter(
+                        h => !res.shipCells.some(sc => sc.r === h.r && sc.c === h.c)
+                    );
+                    // Kalan batırılmamış isabet yoksa hedef kuyruğunu temizle
+                    if (state.aiHitStack.length === 0) {
+                        state.aiTargetQueue = [];
+                    } else {
+                        state.aiTargetQueue = [];
+                        state.aiHitStack.forEach(h => {
+                            getValidNeighbors(h.r, h.c).forEach(n => state.aiTargetQueue.push(n));
+                        });
+                    }
+                } else {
+                    const neighbors = getValidNeighbors(target.r, target.c);
+                    // Rastgele sırayla ekle
+                    neighbors.sort(() => Math.random() - 0.5).forEach(n => state.aiTargetQueue.push(n));
+                }
+            }
+        }
+// ... existing code ... -->
+            // Sonucu rakibe gönder (sadece online modda)
+            if (state.mode === 'online') {
+                sendMsg({ type: 'result', r, c, hit, sunk, shipName, shipCells, gameOver });
+            }
+            renderMyBattleBoard();
+
+            if (gameOver) {
+                endGame(false);
+            } else {
+                state.myTurn = true;
+                updateTurnUI();
+                renderEnemyBattleBoard();
+            }
+
+            return { hit, sunk, shipCells, gameOver };
+        }
+// ... existing code ... -->
+        function requestRematch() {
+            if (state.mode === 'ai') {
+                showToast('Yeni oyun başlıyor! Gemilerini yerleştir.', 'success');
+                startSetupPhase();
+                return;
+            }
+
+            state.myRematch = true;
+            const btn = document.getElementById('btn-rematch');
+            btn.disabled = true;
+            btn.textContent = 'Onaylandı...';
+            document.getElementById('rematch-status').classList.remove('hidden');
+
+            sendMsg({ type: 'rematch' });
+            checkRematchStart();
+        }
+// ... existing code ... -->
+        function returnToLobby() {
+            if (state.aiTimeout) clearTimeout(state.aiTimeout);
+            if (state.conn) state.conn.close();
+            if (state.peer) state.peer.destroy();
+            state.conn = null;
+            state.peer = null;
+            state.mode = 'online';
+// ... existing code ... -->
